@@ -1,14 +1,22 @@
 {
-const { INIMIGOS, UPGRADES, PESQUISAS, EFEITO_PESQUISA, PESQ, ECON, TORRE, F } = DADOS;
+const { INIMIGOS, UPGRADES, PESQUISAS, CATEGORIAS, EFEITO_PESQUISA, PESQ, ECON, TORRE, F } = DADOS;
 const $ = id => document.getElementById(id);
 const CHAVE = 'irontower.v1';
 const RAMOS = [['ataque', 'Ataque'], ['defesa', 'Defesa'], ['economia', 'Economia']];
 
 /* ---------- save ---------- */
-const novoSave = () => ({ v: 1, t: 0, cred: 0, dia: 0, frag: 0, perm: {}, lib: {}, pesq: {}, ativas: [], slots: PESQ.slotsGratis,
+const novoSave = () => ({ v: 2, t: 0, cred: 0, dia: 0, frag: 0, perm: {}, lib: {}, pesq: {}, ativas: [], slots: PESQ.slotsGratis,
   grau: 1, grauMax: 1, rec: {}, partidas: 0, vel: 1, som: true, teste: false, pend: null });
 let S = novoSave();
-try { S = Object.assign(S, JSON.parse(localStorage.getItem(CHAVE) || '{}')); } catch (e) {}
+try { const g = localStorage.getItem(CHAVE); if (g) S = Object.assign(S, { v: 1 }, JSON.parse(g)); } catch (e) {}
+// v2: a economia inicial ficou aberta e os saltos de nível foram para depois. Quem já pagou não perde nada.
+function migrar(s) {
+  if (s.v >= 2) return s; s.v = 2;
+  for (const [id, c] of Object.entries({ bDin: 25000, dOnda: 18000, mElim: 35000, mOnda: 30000, gAta: 45000, gDef: 45000, gEco: 45000 })) if (s.lib[id]) { s.cred += c; delete s.lib[id]; }
+  for (const id of ['sAta', 'sVid']) if (s.perm[id]) s.lib[id] = true;
+  return s;
+}
+migrar(S);
 const tBoot = S.t;
 let docNuvem = null, escrevendo = false, sujo = false, ultimaNuvem = 0;
 function salvar(ja) {
@@ -35,7 +43,7 @@ async function ligarNuvem() {
       const s = await doc.get();
       if (s.metadata?.fromCache) { await new Promise(r => setTimeout(r, 3000)); continue; }   // só confia na resposta do servidor
       const d = s.exists ? s.data() : null;
-      if (d && d.t > tBoot) { const n = JSON.parse(d.save); for (const k in S) delete S[k]; Object.assign(S, novoSave(), n); resgatar(); tudo(); }
+      if (d && d.t > tBoot) { const n = JSON.parse(d.save); for (const k in S) delete S[k]; Object.assign(S, novoSave(), { v: 1 }, n); migrar(S); resgatar(); tudo(); }
       docNuvem = doc; $('salvo').textContent = 'Progresso salvo na sua conta.'; salvar(true); return;
     }
   } catch (e) {}
@@ -53,7 +61,7 @@ function aviso(t) { if ($('avisos').lastChild?.textContent === t) return; const 
 /* ---------- som ---------- */
 let ac = null; const ultSom = {};
 function som(k) {
-  if (!S.som || !ac) return; const t = ac.currentTime, c = { tiro: [420, 180, .05, .025, 'square', .07], morte: [180, 60, .12, .05, 'triangle', .06], dano: [90, 45, .16, .1, 'sawtooth', .15], compra: [520, 880, .09, .06, 'triangle', .03], fim: [300, 70, .7, .12, 'sawtooth', 1] }[k];
+  if (!S.som || !ac) return; const t = ac.currentTime, c = { tiro: [420, 180, .05, .025, 'square', .07], morte: [180, 60, .12, .05, 'triangle', .06], dano: [90, 45, .16, .1, 'sawtooth', .15], crit: [760, 240, .1, .06, 'square', .08], compra: [520, 880, .09, .06, 'triangle', .03], fim: [300, 70, .7, .12, 'sawtooth', 1] }[k];
   if (t - (ultSom[k] ?? -9) < c[5]) return; ultSom[k] = t;
   const o = ac.createOscillator(), g = ac.createGain(); o.type = c[4]; o.frequency.setValueAtTime(c[0], t); o.frequency.exponentialRampToValueAtTime(c[1], t + c[2]);
   g.gain.setValueAtTime(c[3], t); g.gain.exponentialRampToValueAtTime(.0001, t + c[2]); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + c[2]);
@@ -64,7 +72,7 @@ addEventListener('pointerdown', () => { try { ac = ac || new AudioContext(); ac.
 const nivelP = id => S.pesq[id] || 0;
 const pesqDe = id => PESQUISAS.find(p => p.id === id);
 const desconto = () => (1 - .004 * nivelP('otimizacao')) * (1 - F.descontoGrau(S.grauMax));
-let ramo = { perm: 'ataque', bat: 'ataque' }, qtd = { perm: 1, bat: 1 }, aba = 'perm', B = null;
+let ramo = { perm: 'ataque', bat: 'ataque' }, qtd = { perm: 1, bat: 1 }, aba = 'perm', cat = CATEGORIAS[0], B = null;
 function plano(modo, u) {              // quanto a compra leva e quanto custa
   const n0 = (modo === 'perm' ? S.perm : B.part)[u.id] || 0, caixa = modo === 'perm' ? S.cred : B.sup;
   const outro = u.tipo === 'conta' && modo === 'bat' ? S.perm[u.id] || 0 : 0;
@@ -109,7 +117,9 @@ const CAD = '<svg width="13" height="14" viewBox="0 0 13 14" fill="currentColor"
 function linhas(modo) {
   const el = $(modo === 'perm' ? 'l-perm' : 'l-bat'), us = UPGRADES.filter(u => u.ramo === ramo[modo]);
   const ok = us.filter(u => MOTOR.liberado(S, u)), nao = us.filter(u => !MOTOR.liberado(S, u));
-  el.innerHTML = ok.map(u => `<button class="up" data-up="${u.id}"><strong>${u.nome}</strong><small></small><em></em></button>`).join('')
+  const inicio = u => u.ramo === 'economia' && !u.req, item = u => `<button class="up" data-up="${u.id}"><strong>${u.nome}</strong><small></small><em></em></button>`;
+  const pri = ok.filter(inicio), resto = ok.filter(u => !inicio(u));
+  el.innerHTML = (pri.length ? '<p class="tit">Prioridades do início</p>' + pri.map(item).join('') + (resto.length ? '<p class="tit">Mais à frente</p>' : '') : '') + resto.map(item).join('')
     + (modo === 'perm' && nao.length ? `<p class="tit">Bloqueados</p>` + nao.map(trava).join('') : '');
   el.scrollTop = 0; valores(modo);
 }
@@ -138,22 +148,24 @@ function desenhaDesb() {
 function desenhaPesq() {
   const prox = PESQ.slots[S.slots - PESQ.slotsGratis];
   $('pesq-info').innerHTML = `${S.ativas.length} de ${S.slots} em andamento. Continuam com o jogo fechado, nível após nível, enquanto houver créditos.` + (prox ? `<button class="sec" id="b-slot" ${S.dia < prox ? 'disabled' : ''}>Mais uma vaga: ${num(prox)} diamantes</button>` : '');
-  const ord = p => S.ativas.some(a => a.id === p.id) ? 0 : S.grauMax < p.grau ? 2 : 1;
-  $('l-pesq').innerHTML = [...PESQUISAS].sort((a, b) => ord(a) - ord(b) || a.grau - b.grau).map(p => {
+  const ativa = p => S.ativas.some(a => a.id === p.id);
+  $('cat-pesq').innerHTML = CATEGORIAS.map(c => { const k = PESQUISAS.filter(p => p.cat === c && ativa(p)).length; return `<button data-cat="${c}" aria-pressed="${c === cat}">${c}${k ? ` (${k})` : ''}</button>`; }).join('');
+  const item = p => {
     const n = nivelP(p.id), a = S.ativas.find(x => x.id === p.id), ups = UPGRADES.filter(u => u.req === p.id && !S.lib[u.id]);
     const ef = EFEITO_PESQUISA[p.id] ? EFEITO_PESQUISA[p.id](n) : ups.length ? 'Abre ' + ups.map(u => `${u.nome} (${u.nivel})`).join(', ') : 'Tudo liberado';
     if (S.grauMax < p.grau) return `<div class="up trava"><strong>${CAD}${p.nome}</strong><small>Abre no grau ${p.grau}. ${ef}</small></div>`;
     if (a) return `<button class="up" data-acel="${p.id}"><strong>${p.nome} · nível ${n}</strong><small>${ef}</small><em data-cus></em><u><i></i></u></button>`;
     if (n >= PESQ.niveis) return `<div class="up"><strong>${p.nome}</strong><small>${ef}</small><em>MÁX</em></div>`;
     return `<button class="up ${S.cred < custoP(p.id) || S.ativas.length >= S.slots ? 'sem' : ''}" data-pesq="${p.id}"><strong>${p.nome} · nível ${n}</strong><small>${ef}</small><em>${num(custoP(p.id))}<span>${dur(tempoP(p.id))}</span></em></button>`;
-  }).join('');
+  };
+  $('l-pesq').innerHTML = PESQUISAS.filter(p => p.cat === cat).sort((a, b) => (S.grauMax < a.grau) - (S.grauMax < b.grau) || a.grau - b.grau).map(item).join('');
   relogio();
 }
 function relogio() {
   for (const b of $('l-pesq').querySelectorAll('[data-acel]')) {
     const a = S.ativas.find(x => x.id === b.dataset.acel); if (!a) continue; const r = Math.max(0, (a.fim - Date.now()) / 1000);
     b.querySelector('i').style.width = Math.min(100, 100 * (Date.now() - a.ini) / (a.fim - a.ini)) + '%';
-    b.querySelector('em').innerHTML = `${dur(r)}<span>concluir: ${num(F.acelerar(r))} diamantes</span>`;
+    b.querySelector('em').innerHTML = `${dur(r)}<span>concluir: ${num(F.acelerar(r))} ${F.acelerar(r) === 1 ? "diamante" : "diamantes"}</span>`;
   }
 }
 function moedas() { $('m-cred').textContent = num(S.cred); $('m-dia').textContent = num(S.dia); $('m-frag').textContent = num(S.frag); }
@@ -179,12 +191,13 @@ for (const m of ['perm', 'bat']) {
   seg('qtd-' + s, [[1, '1x'], [10, '10x'], [0, 'Máx']], () => qtd[m], v => { qtd[m] = +v; valores(m); });
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-aba],[data-up],[data-lib],[data-pesq],[data-acel],#b-slot'); if (!b) return; const d = b.dataset;
+  const b = e.target.closest('[data-aba],[data-cat],[data-up],[data-lib],[data-pesq],[data-acel],#b-slot'); if (!b) return; const d = b.dataset;
   if (d.aba) { aba = d.aba; desenhaAba(); }
+  else if (d.cat) { cat = d.cat; desenhaPesq(); $('cat-pesq').querySelector('[aria-pressed=true]').focus(); }
   else if (d.up) { const m = B ? 'bat' : 'perm'; if (compra(m, MOTOR.PORID[d.up])) { b.classList.remove('pulo'); void b.offsetWidth; b.classList.add('pulo'); valores(m); moedas(); } }
   else if (d.lib) {
     const u = MOTOR.PORID[d.lib];
-    if (libera(u)) tudo(); else if (nivelP(u.req) < u.nivel) { aba = 'pesq'; desenhaAba(); $('l-pesq').querySelector(`[data-pesq="${u.req}"],[data-acel="${u.req}"]`)?.focus(); } else aviso(`Faltam ${num(u.lib - S.cred)} créditos`);
+    if (libera(u)) tudo(); else if (nivelP(u.req) < u.nivel) { aba = 'pesq'; cat = pesqDe(u.req).cat; desenhaAba(); $('l-pesq').querySelector(`[data-pesq="${u.req}"],[data-acel="${u.req}"]`)?.focus(); } else aviso(`Faltam ${num(u.lib - S.cred)} créditos`);
   } else if (d.pesq) {
     if (S.ativas.length >= S.slots) aviso('Todas as vagas de pesquisa estão ocupadas'); else if (pesquisar(d.pesq)) { som('compra'); salvar(true); moedas(); desenhaPesq(); } else aviso('Créditos insuficientes');
   } else if (d.acel) {
@@ -197,8 +210,8 @@ $('g-mais').onclick = () => { S.grau++; salvar(); desenhaGrau(); };
 $('palco-hub').innerHTML = [['arena', 50, 47, 1300], ['torre', 50, 34, 150], ['comum', 17, 22, 58], ['tanque', 84, 17, 74], ['voador', 30, 9, 60], ['eliteTerra', 13, 52, 78], ['regenerador', 88, 50, 62], ['voadorPesado', 70, 7, 70]].map(([n, x, y, w]) => `<img src="arte/${n}.svg" alt="" style="left:${x}%;top:${y}%;width:${w}px">`).join('');
 
 /* ---------- arte: cada figura é um arquivo em arte/. Troque o arquivo para trocar o desenho ---------- */
-const ARTE = {};
-for (const n of [...DADOS.TIPOS, 'torre', 'canhao', 'arena']) {
+const ARTE = {}, TIROS = ['tiro', 'tiro-critico', 'tiro-super'], GOLPES = ['golpe', 'golpe-critico', 'golpe-super'];
+for (const n of [...DADOS.TIPOS, 'torre', 'canhao', 'arena', ...TIROS, ...GOLPES]) {
   const i = new Image(); i.onload = () => { const T = n === 'arena' ? 1600 : 256, k = T / Math.max(i.naturalWidth, i.naturalHeight), c = document.createElement('canvas');
     c.width = i.naturalWidth * k; c.height = i.naturalHeight * k; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); ARTE[n] = c; }; i.src = `arte/${n}.svg`;
 }
@@ -272,12 +285,18 @@ function desenha() {
   }
   if (!torre) dTorre();
   if (B.s.tem('orbQ')) for (let i = 0; i < B.s.orbQ; i++) { const a = B.orbAng + i * Math.PI * 2 / B.s.orbQ; cx.fillStyle = '#1d1311'; circ(Math.cos(a) * 105, Math.sin(a) * 105, 11); cx.fill(); cx.fillStyle = '#6fd3da'; circ(Math.cos(a) * 105, Math.sin(a) * 105, 8); cx.fill(); }
-  cx.lineCap = 'round';
-  for (const p of B.proj) { const a = p.a || 0; cx.strokeStyle = '#1d1311'; cx.lineWidth = 9; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x - Math.cos(a) * 14, p.y - Math.sin(a) * 14); cx.stroke(); cx.strokeStyle = p.salto ? '#6fd3da' : '#ffd23f'; cx.lineWidth = 5; cx.stroke(); }
+  for (const p of B.proj) {
+    const im = ARTE[TIROS[p.crit]], L = [34, 48, 60][p.crit] * (p.salto ? .8 : 1); if (!im) continue;
+    cx.save(); cx.translate(p.x, p.y); cx.rotate(p.a || 0); cx.drawImage(im, -L * .7, -L / 2, L, L); cx.restore();
+  }
   for (const f of B.fx) {
     const q = f.t / f.d; cx.globalAlpha = 1 - q;
     if (f.k === 'morte') { cx.fillStyle = '#ffe9a8'; for (let i = 0; i < 7; i++) { const a = i * .9 + f.x, r = f.r * (.4 + q * 1.3); circ(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r, 5 * (1 - q) + 1); cx.fill(); } }
-    else if (f.k === 'num') texto(curto(f.v), f.x, f.y - 26 - q * 22, 17, f.cor);
+    else if (f.k === 'golpe') {
+      const im = ARTE[GOLPES[f.crit]], T = [44, 74, 104][f.crit] * (.55 + .6 * Math.sqrt(q)); cx.globalAlpha = Math.min(1, 2 * (1 - q));
+      if (im) { cx.save(); cx.translate(f.x, f.y + (f.voa ? -14 : 0)); cx.rotate(f.crit ? 0 : f.a || 0); cx.drawImage(im, -T / 2, -T / 2, T, T); cx.restore(); }
+    }
+    else if (f.k === 'num') { cx.globalAlpha = Math.min(1, 2 * (1 - q)); texto(curto(f.v) + '!'.repeat(f.crit), f.x, f.y - 40 - q * 26, [17, 26, 34][f.crit], ['#fbeedd', '#ffd23f', '#ff7a52'][f.crit]); }
     else if (f.k === 'txt') texto(f.v, f.x, f.y - 26 - q * 22, 14, '#fbeedd');
     else { cx.strokeStyle = f.k === 'choque' ? '#9fe6ea' : '#ff9a35'; cx.lineWidth = 7 * (1 - q) + 1; circ(f.x, f.y, Math.max(1, f.r * q)); cx.stroke(); }
     cx.globalAlpha = 1;

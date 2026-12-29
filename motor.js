@@ -1,10 +1,11 @@
 // Simulação da batalha. Não desenha nada: recebe o save e avança em passos fixos.
 const MOTOR = (() => {
   const D = typeof DADOS !== 'undefined' ? DADOS : require('./dados.js');
-  const { TORRE, ECON, INIMIGOS, TIPOS, UPGRADES, F } = D;
+  const { TORRE, ECON, INIMIGOS, TIPOS, UPGRADES, BONUS_PESQUISA, F } = D;
   const PORID = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
   const liberado = (save, u) => u.pai ? !!save.lib[u.pai] : !u.req || !!save.lib[u.id];
 
+  const bonus = (b, id) => 1 + BONUS_PESQUISA[id] * ((b.save.pesq || {})[id] || 0);
   function nova(save, grau) {
     const b = {
       grau, t: 0, onda: 0, tOnda: 0, fila: [], ini: [], proj: [], minas: [], fx: [], sons: [],
@@ -41,13 +42,13 @@ const MOTOR = (() => {
   function chefe(onda) { return onda < 50 ? 'eliteTerra' : onda < 100 ? 'eliteVoador' : ['eliteTerra', 'eliteVoador', 'colosso'][(onda / 10) % 3 | 0]; }
   function proximaOnda(b) {
     if (b.onda > 0) {                       // onda superada
-      ganhar(b, ECON.porOnda * (1 + b.s.dOnda * b.s.tem('dOnda')));
-      if (b.s.tem('mOnda')) b.credExtra += 5 * b.s.mOnda * F.creditoGrau(b.grau);
+      ganhar(b, ECON.porOnda * (1 + b.s.dOnda) * bonus(b, 'deposito'));
+      b.credExtra += ECON.creditoOnda * b.s.mOnda * F.creditoGrau(b.grau);
       if (b.s.tem('recC') && Math.random() < b.s.recC) curar(b, b.s.hp * Math.min(b.s.recV, b.s.recM));
     }
     b.onda++; b.tOnda = 0;
-    if (Math.random() >= b.s.sAta) b.nvAta++;
-    if (Math.random() >= b.s.sVid) b.nvVid++;
+    if (!b.s.tem('sAta') || Math.random() >= b.s.sAta) b.nvAta++;
+    if (!b.s.tem('sVid') || Math.random() >= b.s.sVid) b.nvVid++;
     const n = F.qtd(b.onda), dt = TORRE.spawnSeg / n;
     for (let i = 0; i < n; i++) {
       const boss = b.onda % 10 === 0 && i === n - 1;
@@ -64,36 +65,38 @@ const MOTOR = (() => {
   function ganhar(b, v) { b.sup += v; b.supTotal += v; }
   function pagar(b, e) {
     if (e.pago) return; e.pago = true; b.abates++;
-    const v = ECON.porAbate * e.d.ganho * (1 + b.s.bDin * b.s.tem('bDin'));
+    const v = ECON.porAbate * e.d.ganho * (1 + b.s.bDin) * bonus(b, 'coleta');
     ganhar(b, v);
-    if (b.s.tem('mElim')) b.credExtra += .3 * b.s.mElim * F.creditoGrau(b.grau);
+    b.credExtra += ECON.creditoAbate * b.s.mElim * F.creditoGrau(b.grau);
   }
   function curar(b, v) { b.hp = Math.min(b.s.hp, b.hp + v); }
   function fx(b, o) { if (b.fx.length < 160) b.fx.push(Object.assign({ t: 0, d: .5 }, o)); }
 
-  function ferir(b, e, dano, cor) {
+  function ferir(b, e, dano, crit = -1) {   // crit -1: dano que não vem do canhão, sem número
     if (e.vida <= 0) return;
     if (e.escudo > 0 && !(b.s.tem('qEsc') && Math.random() < b.s.qEsc)) {
       const a = Math.min(e.escudo, dano); e.escudo -= a; dano -= a;
     }
     if (e.d.armadura && !(b.s.tem('qArm') && Math.random() < b.s.qArm)) dano *= 1 - e.d.armadura;
     e.vida -= dano; e.hit = .12;
+    if (crit >= 0) fx(b, { k: 'num', x: e.x + (Math.random() - .5) * 18, y: e.y, d: crit ? .8 : .5, v: dano, crit });
     if (b.s.tem('roubo')) curar(b, dano * b.s.roubo * .2);
     if (e.vida <= 0) { pagar(b, e); fx(b, { k: 'morte', x: e.x, y: e.y, d: .45, r: e.d.tam / 2, voa: e.d.voa }); b.sons.push('morte'); }
-    else if (cor) fx(b, { k: 'num', x: e.x, y: e.y, d: .6, v: dano, cor });
   }
-  function golpear(b, e, forca) {
-    const dist = Math.hypot(e.x, e.y); let d = b.s.dano * forca, cor = '';
+  // crit: 0 normal, 1 crítico, 2 supercrítico. Sorteado no disparo, para o tiro já sair com a imagem certa.
+  const sorteiaCrit = b => Math.random() >= b.s.critC ? 0 : b.s.tem('supC') && Math.random() < b.s.supC ? 2 : 1;
+  function golpear(b, e, forca, crit, a) {
+    const dist = Math.hypot(e.x, e.y); let d = b.s.dano * forca;
     if (b.s.tem('metro')) d *= 1 + (b.s.metro - 1) * Math.min(1, dist / 400);
-    if (Math.random() < b.s.critC) {
-      d *= b.s.critD; cor = '#ffd23f';
-      if (b.s.tem('supC') && Math.random() < b.s.supC) { d *= b.s.supD; cor = '#ff6b4a'; }
-    }
-    ferir(b, e, d, cor);
+    if (crit) d *= b.s.critD;
+    if (crit === 2) d *= b.s.supD;
+    fx(b, { k: 'golpe', x: e.x, y: e.y, d: crit ? .32 : .2, crit, a, voa: e.d.voa });
+    if (crit) b.sons.push('crit');
+    ferir(b, e, d, crit);
     if (b.s.tem('empC') && !e.boss && Math.random() < b.s.empC) { const k = 1 + b.s.empF / Math.max(dist, 1); e.x *= k; e.y *= k; }
   }
   function atirar(b, e, x = 0, y = -44, salto = 0, evita) {
-    b.proj.push({ x, y, alvo: e, salto, evita }); e.previsto += b.s.dano;
+    b.proj.push({ x, y, alvo: e, salto, evita, crit: sorteiaCrit(b) }); e.previsto += b.s.dano;
   }
   function danoTorre(b, e) {
     if (!e.pago) pagar(b, e);                // GDD 3.6: quem chega à torre também paga
@@ -104,7 +107,7 @@ const MOTOR = (() => {
     if (b.muro > 0 && !e.d.voa) { b.muro -= d; if (b.muro <= 0) b.muroMorto = b.s.muroT; }
     else { b.hp -= d; b.sons.push('dano'); }
     fx(b, { k: 'impacto', x: e.x, y: e.y, d: .25, r: 18 });
-    if (b.s.tem('esp')) ferir(b, e, b.s.dano * b.s.esp, '');
+    if (b.s.tem('esp')) ferir(b, e, b.s.dano * b.s.esp);
     if (b.hp <= 0) {
       if (b.reviv < b.s.rev) { b.reviv++; b.hp = b.s.hp * .5; choque(b, 2, true); }
       else { b.hp = 0; b.fim = true; }
@@ -113,7 +116,7 @@ const MOTOR = (() => {
   function choque(b, forca, empurra) {
     fx(b, { k: 'choque', x: 0, y: 0, d: .5, r: b.s.alc });
     for (const e of b.ini) if (Math.hypot(e.x, e.y) < b.s.alc) {
-      ferir(b, e, b.s.dano * forca, '');
+      ferir(b, e, b.s.dano * forca);
       if (empurra) { e.x *= 1.8; e.y *= 1.8; }
     }
   }
@@ -159,7 +162,7 @@ const MOTOR = (() => {
       p.fim = true; e.previsto = Math.max(0, e.previsto - s.dano);
       if (e.vida <= 0) continue;
       if (e.d.esquiva && Math.random() < e.d.esquiva) { fx(b, { k: 'txt', x: e.x, y: e.y, d: .6, v: 'esquiva' }); continue; }
-      golpear(b, e, p.salto ? .6 : 1);
+      golpear(b, e, p.salto ? .6 : 1, p.crit, p.a);
       if (s.tem('ricC') && p.salto < (s.tem('ricA') ? s.ricA : 1) && Math.random() < s.ricC) {
         const o = b.ini.find(q => q !== e && q.vida > 0 && q !== p.evita && Math.hypot(q.x - e.x, q.y - e.y) < s.ricR);
         if (o) atirar(b, o, e.x, e.y, p.salto + 1, e);
@@ -170,7 +173,7 @@ const MOTOR = (() => {
       b.orbAng += s.orbV * dt;
       for (let i = 0; i < s.orbQ; i++) {
         const a = b.orbAng + i * Math.PI * 2 / s.orbQ, x = Math.cos(a) * 105, y = Math.sin(a) * 105;
-        for (const e of b.ini) if (e.vida > 0 && b.t > e.orb && Math.hypot(e.x - x, e.y - y) < e.d.tam * .4 + 9) { e.orb = b.t + .5; ferir(b, e, s.dano, ''); }
+        for (const e of b.ini) if (e.vida > 0 && b.t > e.orb && Math.hypot(e.x - x, e.y - y) < e.d.tam * .4 + 9) { e.orb = b.t + .5; ferir(b, e, s.dano); }
       }
     }
     if (s.tem('chq') && (b.tChq += dt) >= s.chqF) { b.tChq = 0; choque(b, s.chq); }
@@ -181,13 +184,13 @@ const MOTOR = (() => {
     }
     for (const m of b.minas) if (b.ini.some(e => !e.d.voa && e.vida > 0 && Math.hypot(e.x - m.x, e.y - m.y) < 24)) {
       m.fim = true; fx(b, { k: 'boom', x: m.x, y: m.y, d: .4, r: s.minR });
-      for (const e of b.ini) if (!e.d.voa && Math.hypot(e.x - m.x, e.y - m.y) < s.minR + e.d.tam * .3) ferir(b, e, s.dano * s.minD, '');
+      for (const e of b.ini) if (!e.d.voa && Math.hypot(e.x - m.x, e.y - m.y) < s.minR + e.d.tam * .3) ferir(b, e, s.dano * s.minD);
     }
     b.ini = b.ini.filter(e => e.vida > 0); b.proj = b.proj.filter(p => !p.fim); b.minas = b.minas.filter(m => !m.fim);
     for (const f of b.fx) f.t += dt; b.fx = b.fx.filter(f => f.t < f.d);
     if (b.sons.length > 20) b.sons.length = 20;
   }
-  const creditos = b => Math.floor(F.creditos(Math.max(0, b.onda - 1), b.grau) + b.credExtra);
+  const creditos = b => Math.floor(F.creditos(Math.max(0, b.onda - 1), b.grau) * bonus(b, 'mineracao') + b.credExtra);
   return { nova, passo, comprar, custo, liberado, creditos, PORID };
 })();
 if (typeof module !== 'undefined') module.exports = MOTOR;

@@ -24,3 +24,13 @@ test('tudo liberado, 150 ondas sem valores inválidos', () => {
   const b = M.nova(save({ lib, perm }), 3); while (!b.fim && b.onda < 150) M.passo(b, 1 / 30);
   for (const k of ['hp', 'sup', 'credExtra', 'muro']) ok.ok(Number.isFinite(b[k]), k); ok.ok(b.onda > 50);
 });
+test('economia inicial aberta e saltos de nível trancados', () => {
+  const s = save(), aberto = id => M.liberado(s, M.PORID[id]);
+  for (const id of ['bDin', 'dOnda', 'mElim', 'mOnda', 'gAta', 'gDef', 'gEco']) ok.ok(aberto(id), id);
+  for (const id of ['sAta', 'sVid']) ok.ok(!aberto(id), id);
+});
+test('tiro sai com o crítico já sorteado e gera golpe e número ao atingir', () => {
+  const b = M.nova(save({ perm: { critC: 1000 } }), 1), vistos = new Set();
+  for (let i = 0; i < 900; i++) { M.passo(b, 1 / 60); for (const f of b.fx) if (f.k === 'golpe' || f.k === 'num') vistos.add(f.k + f.crit); }
+  for (const v of ['golpe0', 'golpe1', 'num0', 'num1']) ok.ok(vistos.has(v), v);
+});

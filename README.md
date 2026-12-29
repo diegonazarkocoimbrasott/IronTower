@@ -14,7 +14,7 @@ Abra http://localhost:8000. Testes: `node --test testes/*.test.js`
 
 | Quero mudar | Arquivo |
 | --- | --- |
-| Figuras (12 inimigos, torre, canhão, arena) | `arte/*.svg`: troque o arquivo e mantenha o nome |
+| Figuras (12 inimigos, torre, canhão, arena, tiros e golpes) | `arte/*.svg`: troque o arquivo e mantenha o nome |
 | Números: vida, dano, custos, ganhos, pesquisas | `dados.js` |
 | Regras da batalha | `motor.js` |
 | Telas, som, save | `jogo.js`, `index.html`, `estilo.css` |
@@ -35,3 +35,10 @@ Ainda não tem: cartas, módulos, relíquias, armas definitivas, cosméticos, mi
 - **Pesos de inimigos (5.1).** As faixas 51–100, 701–1.000 e 1.001+ somam 92%, 98% e 94%. O jogo normaliza.
 - **Sem valor no GDD:** atributos iniciais da torre, suprimentos por abate e por onda, e custo das pesquisas. Estão em `dados.js`, marcados como AJUSTE quando aplicável.
 - **Inimigo na torre.** Paga suprimentos no primeiro golpe e continua batendo até morrer, para os espinhos terem função.
+
+## Mudanças pedidas depois do GDD
+
+- **Economia no início.** Dinheiro, moedas e melhorias gratuitas começam abertos. Os saltos de nível do inimigo pedem a pesquisa Logística (grau 5) nos níveis 60 e 80.
+- **Ganhos da economia.** Com os números da seção 8.3 essas compras quase nunca se pagavam, então os ganhos subiram (`dados.js`).
+- **Pesquisas Mineração, Coleta e Depósito.** Não liberam mais melhorias; dão +0,5% por nível em créditos, suprimentos por abate e suprimentos por onda.
+- **Ataques.** `tiro*.svg` é o projétil e `golpe*.svg` é o impacto, cada um em versão normal, `-critico` e `-super`.

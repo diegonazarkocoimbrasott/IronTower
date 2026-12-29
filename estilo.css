@@ -39,6 +39,7 @@ h1{font-size:28px;line-height:1.05}
 .seg{display:flex;background:#1f130f;border-radius:8px}
 .seg button{background:none;padding:4px 12px;font-size:17px;color:var(--fraco)}
 .seg [aria-pressed=true]{background:var(--pan2);color:var(--ink)}
+.cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0 8px}
 .lista{overflow-y:auto;flex:1;display:grid;gap:5px;align-content:start;grid-auto-rows:max-content;padding-bottom:16px;overscroll-behavior:contain}
 .up{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;width:100%;text-align:left;padding:7px 12px;background:var(--pan);align-items:center}
 .up:hover:not(:disabled){background:var(--pan2)}

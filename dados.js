@@ -12,6 +12,7 @@ const DADOS = (() => {
     porAbate: 14, porOnda: 40,        // SUPRIMENTOS (AJUSTE)
     creditoPorOnda: 20,               // basePartida = 20 × onda (AJUSTE, ver GDD 7.1)
     curva: 1.18,                      // GDD 8.5
+    creditoAbate: 2, creditoOnda: 40, // CRÉDITOS extras de Moedas por Eliminação e por Onda, com 100% (AJUSTE)
     diamantesPorGrau: 100,            // GDD 6.3
     ondaDesbloqueio: 100,             // GDD 6.3
   };
@@ -91,18 +92,21 @@ const DADOS = (() => {
     U(D,'muroT','Tempo de Reconstrução do Muro',130,'tempo',25,E(.2),0,'s',null,0,0,'muro'),
     U(D,'dAbs2','Defesa Absoluta adicional',625,'soma',0,1,500,'n'),
 
-    U(M,'bDin','Bônus de Dinheiro',320,'soma',0,E(.5),INF,'%','mineracao',20,25000),
-    U(M,'dOnda','Dinheiro por Onda',360,'soma',0,E(1),INF,'%','coleta',25,18000),
-    U(M,'mElim','Moedas por Bônus de Eliminação',360,'soma',0,E(1),INF,'%','mineracao',40,35000),
-    U(M,'mOnda','Moedas por Onda',320,'soma',0,E(.5),INF,'%','deposito',35,30000),
-    U(M,'gAta','Melhoria de Ataque Gratuita',400,'soma',0,E(.02),.5,'%','logistica',50,45000),
-    U(M,'gDef','Melhoria de Defesa Gratuita',400,'soma',0,E(.02),.5,'%','logistica',50,45000),
-    U(M,'gEco','Melhoria de Economia Gratuita',400,'soma',0,E(.02),.5,'%','logistica',50,45000),
+    // Economia: pedido do Diego (29/12/2026). Dinheiro, moedas e melhorias abrem o jogo;
+    // os saltos de nível do inimigo ficam para bem mais à frente.
+    // AJUSTE: com os ganhos do GDD 8.3, estas compras quase nunca se pagavam. O último fator de g corrige isso.
+    U(M,'bDin','Bônus de Dinheiro',320,'soma',0,E(.5)*3,INF,'%'),
+    U(M,'dOnda','Dinheiro por Onda',360,'soma',0,E(1)*4,INF,'%'),
+    U(M,'mElim','Moedas por Bônus de Eliminação',360,'soma',0,E(1),INF,'%'),
+    U(M,'mOnda','Moedas por Onda',320,'soma',0,E(.5),INF,'%'),
+    U(M,'gAta','Melhoria de Ataque Gratuita',400,'soma',.05,E(.02)*5,.5,'%'),
+    U(M,'gDef','Melhoria de Defesa Gratuita',400,'soma',.05,E(.02)*5,.5,'%'),
+    U(M,'gEco','Melhoria de Economia Gratuita',400,'soma',.05,E(.02)*5,.5,'%'),
     U(M,'recV','Valor de Recuperação',240,'mult',.1,E(.5),.6,'%','reciclagem',45,38000),
     U(M,'recM','Recuperação Máxima',240,'soma',.2,E(.03),.6,'%','reciclagem',70,65000),
     U(M,'recC','Chance de Pacote de Recup. por Onda',256,'soma',0,E(.03),.4,'%','rotas',80,80000),
-    U(M,'sAta','Salto de Nível de Ataque do Inimigo',280,'soma',0,E(.2)/2,.5,'%'),
-    U(M,'sVid','Salto de Nível de Vida do Inimigo',280,'soma',0,E(.2)/2,.5,'%'),
+    U(M,'sAta','Salto de Nível de Ataque do Inimigo',280,'soma',0,E(.2)/2,.5,'%','logistica',60,90000),
+    U(M,'sVid','Salto de Nível de Vida do Inimigo',280,'soma',0,E(.2)/2,.5,'%','logistica',80,110000),
   ];
   const NIVEL_MAX = 10000;
 
@@ -112,11 +116,17 @@ const DADOS = (() => {
     ['cripto','Criptoanálise','Inteligência',20], ['crono','Cronocompressão','Inteligência'],
     ['cadencia','Cadência','Balística',2], ['penetracao','Penetração','Balística',3], ['municao','Munição Pesada','Balística'],
     ['couraca','Couraça','Blindagem',2], ['chassi','Chassi Reforçado','Blindagem'], ['nano','Nanorreparo','Blindagem'], ['retaliacao','Retaliação','Blindagem'],
-    ['coleta','Coleta','Logística'], ['deposito','Depósito','Logística'], ['rotas','Rotas','Logística'], ['logistica','Logística','Logística'],
+    ['coleta','Coleta','Logística'], ['deposito','Depósito','Logística'], ['rotas','Rotas','Logística'], ['logistica','Logística','Logística',5],
     ['reator','Reator','Energia',5], ['propulsao','Propulsão Temporal','Energia',10],
     ['mineracao','Mineração','Economia'], ['reciclagem','Reciclagem','Economia'], ['otimizacao','Otimização de Recursos','Economia',30],
   ].map(([id, nome, cat, grau = 1]) => ({ id, nome, cat, grau }));
+  // Ordem das categorias na aba Pesquisa
+  const CATEGORIAS = ['Economia', 'Logística', 'Balística', 'Blindagem', 'Energia', 'Inteligência'];
+  // AJUSTE: estas três pesquisas liberavam melhorias que agora já começam abertas. Passam a dar bônus direto.
+  const BONUS_PESQUISA = { mineracao: .005, coleta: .005, deposito: .005 };
+  const pct = n => (n * .5).toFixed(1).replace('.', ',') + '% (0,5% por nível)';
   const EFEITO_PESQUISA = {
+    mineracao: n => `Créditos da partida +${pct(n)}`, coleta: n => `Suprimentos por abate +${pct(n)}`, deposito: n => `Suprimentos por onda +${pct(n)}`,
     crono: n => `Tempo das pesquisas −${n * .5}%`, otimizacao: n => `Custo dos permanentes −${(n * .4).toFixed(1).replace('.', ',')}%`,
     propulsao: n => `Velocidade máxima ${(1 + .09 * n).toFixed(1).replace('.', ',')}x`,
   };
@@ -144,6 +154,6 @@ const DADOS = (() => {
       return Math.min(u.cap, u.b * (1 + u.g * N));
     },
   };
-  return { VERSAO, TORRE, ECON, INIMIGOS, TIPOS: Object.keys(INIMIGOS), UPGRADES, PESQUISAS, EFEITO_PESQUISA, PESQ, F };
+  return { VERSAO, TORRE, ECON, INIMIGOS, TIPOS: Object.keys(INIMIGOS), UPGRADES, PESQUISAS, CATEGORIAS, BONUS_PESQUISA, EFEITO_PESQUISA, PESQ, F };
 })();
 if (typeof module !== 'undefined') module.exports = DADOS;
