@@ -27,9 +27,11 @@ const MOTOR = (() => {
     if (antes && s.hp > antes) b.hp += s.hp - antes;
   }
   function custo(b, u) { return F.custo(u, b.part[u.id] || 0); }
+  // item que já chegou ao teto de valor não pode mais ser comprado
+  const noTeto = (b, u) => u.tipo !== 'conta' && u.tipo !== 'tempo' && b.s[u.id] >= (u.id === 'orbR' ? b.s.alc : u.cap) - 1e-9;
   function comprar(b, u) {
     const n = b.part[u.id] || 0, c = custo(b, u);
-    if (!liberado(b.save, u) || n + (u.tipo === 'conta' ? (b.save.perm[u.id] || 0) + ((b.save.pesq || {})[u.id] || 0) : 0) >= F.nivelMax(u) || b.sup < c || (u.id === 'orbR' && b.s.orbR >= b.s.alc)) return false;
+    if (!liberado(b.save, u) || n + (u.tipo === 'conta' ? (b.save.perm[u.id] || 0) + ((b.save.pesq || {})[u.id] || 0) : 0) >= F.nivelMax(u) || b.sup < c || noTeto(b, u)) return false;
     const g = { ataque: 'gAta', defesa: 'gDef', economia: 'gEco' }[u.ramo];
     const gratis = b.s.tem(g) && Math.random() < b.s[g];
     if (!gratis) b.sup -= c;

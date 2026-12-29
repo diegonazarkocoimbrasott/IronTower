@@ -94,14 +94,20 @@ const alcance = () => B ? B.s.alc : F.total(MOTOR.PORID.alc, S.perm.alc || 0, 0,
 const total = (u, pe, pa, pq = nivelP(u.id)) => { const v = F.total(u, pe, pa, pq); return u.id === 'orbR' ? Math.min(v, alcance()) : v; };
 const desconto = () => (1 - .004 * nivelP('otimizacao')) * (1 - F.descontoGrau(S.grauMax));
 let ramo = { perm: 'ataque', bat: 'ataque' }, qtd = { perm: 1, bat: 1 }, aba = 'perm', cat = 'ataque', B = null;
+// quantas atualizações o item aceita: 10.000, ou menos se o valor chega antes ao teto (GDD 8.4)
+function nivelTeto(u, modo) {
+  const topo = (u.id === 'orbR' ? alcance() : u.cap) - 1e-9, pe = S.perm[u.id] || 0, cheio = n => u.tipo !== 'tempo' && (modo === 'perm' ? total(u, n, 0) : total(u, pe, n)) >= topo;
+  let a = 0, b = F.nivelMax(u); if (!cheio(b)) return b;
+  while (a < b) { const m = (a + b) >> 1; if (cheio(m)) b = m; else a = m + 1; }
+  return a;
+}
 function plano(modo, u) {              // quanto a compra leva e quanto custa
   const n0 = (modo === 'perm' ? S.perm : B.part)[u.id] || 0, caixa = modo === 'perm' ? S.cred : B.sup;
   const outro = u.tipo !== 'conta' ? 0 : nivelP(u.id) + (modo === 'bat' ? S.perm[u.id] || 0 : S.ativas.some(a => a.id === u.id) ? 1 : 0);   // unidades já usadas do total
-  const teto = F.nivelMax(u) - outro, k = modo === 'perm' ? desconto() : 1, quer = qtd[modo];
+  const teto = u.tipo === 'conta' ? F.nivelMax(u) - outro : nivelTeto(u, modo), k = modo === 'perm' ? desconto() : 1, quer = qtd[modo];
   let n = n0, tot = 0;
-  const cheio = k => u.id === 'orbR' && total(u, modo === 'perm' ? k : S.perm.orbR || 0, modo === 'perm' ? 0 : k) >= alcance();   // já chegou ao alcance do ataque
-  while (n < teto && !cheio(n) && n - n0 < (quer || 500)) { const c = F.custo(u, modo === 'perm' ? n + outro : n, modo === 'perm' ? 'perm' : 'part') * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
-  return { n0, qtd: n - n0, tot, max: n0 >= teto || cheio(n0), pode: n > n0 && tot <= caixa };
+  while (n < teto && n - n0 < (quer || 500)) { const c = F.custo(u, modo === 'perm' ? n + outro : n, modo === 'perm' ? 'perm' : 'part') * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
+  return { n0, qtd: n - n0, tot, teto: Math.max(teto, n0), max: n0 >= teto, pode: n > n0 && tot <= caixa };
 }
 function compra(modo, u) {
   const p = plano(modo, u); if (!p.pode) return false;
@@ -156,10 +162,10 @@ function valores(modo) {
   for (const b of el.querySelectorAll('[data-up]')) {
     const u = MOTOR.PORID[b.dataset.up], p = plano(modo, u), pe = S.perm[u.id] || 0, pa = modo === 'bat' ? p.n0 : 0;
     const v = val(u, total(u, pe, pa)), d = val(u, modo === 'bat' ? total(u, pe, pa + p.qtd) : total(u, pe + p.qtd, 0));
-    const t = (u.tipo === 'conta' ? `${v} de ${u.cap}` : `Nível ${nf.format(p.n0)} · ${v}`) + (p.max || v === d ? '' : ` → ${d}`), c = p.max ? 'MÁX' : num(Math.ceil(p.tot)) + (p.qtd > 1 ? ` (+${p.qtd})` : '');
+    const t = (u.tipo === 'conta' ? `${v} de ${u.cap}` : `Nível ${nf.format(p.n0)} de ${nf.format(p.teto)} · ${v}`) + (p.max || v === d ? '' : ` → ${d}`), c = p.max ? 'MÁX' : num(Math.ceil(p.tot)) + (p.qtd > 1 ? ` (+${p.qtd})` : '');
     if (b.children[1].textContent !== t) b.children[1].textContent = t;
     if (b.children[2].textContent !== c) b.children[2].textContent = c;
-    b.classList.toggle('sem', !p.pode && !p.max);
+    b.classList.toggle('sem', !p.pode && !p.max); b.classList.toggle('max', p.max);
   }
   precos();
 }
@@ -188,9 +194,9 @@ function desenhaPesq() {
   $('cat-pesq').innerHTML = GRUPOS.map(([g, t]) => { const k = S.ativas.filter(a => grupo(a.id) === g).length; return `<button data-cat="${g}" aria-pressed="${g === cat}">${t}${k ? ` (${k})` : ''}</button>`; }).join('');
   const item = (id, nome, ef) => {
     const n = nivelP(id);
-    if (S.ativas.some(x => x.id === id)) return `<button class="up" data-acel="${id}"><strong>${nome} · nível ${n}</strong><small>${ef}</small><em></em><u><i></i></u></button>`;
-    if (n >= maxP(id)) return `<div class="up"><strong>${nome}</strong><small>${ef}</small><em>MÁX</em></div>`;
-    return `<button class="up ${S.cred < custoP(id) || S.ativas.length >= S.slots ? 'sem' : ''}" data-pesq="${id}"><strong>${nome} · nível ${n}</strong><small>${ef}</small><em>${num(Math.ceil(custoP(id)))}<span>${dur(tempoP(id))}</span></em></button>`;
+    if (S.ativas.some(x => x.id === id)) return `<button class="up" data-acel="${id}"><strong>${nome} · nível ${n} de ${maxP(id)}</strong><small>${ef}</small><em></em><u><i></i></u></button>`;
+    if (n >= maxP(id)) return `<div class="up max"><strong>${nome} · nível ${n} de ${n}</strong><small>${ef}</small><em>MÁX</em></div>`;
+    return `<button class="up ${S.cred < custoP(id) || S.ativas.length >= S.slots ? 'sem' : ''}" data-pesq="${id}"><strong>${nome} · nível ${n} de ${maxP(id)}</strong><small>${ef}</small><em>${num(Math.ceil(custoP(id)))}<span>${dur(tempoP(id))}</span></em></button>`;
   };
   if (cat === 'geral') $('l-pesq').innerHTML = GERAIS.map(p => S.grauMax < p.grau ? `<div class="up trava"><strong>${CAD}${p.nome}</strong><small>Abre no grau ${p.grau}. ${p.efeito(0)}</small></div>` : item(p.id, p.nome, p.efeito(nivelP(p.id)))).join('');
   else {
@@ -260,7 +266,7 @@ const velMax = () => S.teste ? 10 : F.velMax(nivelP('propulsao'));
 function iniciar() {
   if (S.grau > S.grauMax) return;
   B = MOTOR.nova(S, S.grau); pausa = false; raio = B.s.alc + 85; S.vel = Math.min(S.vel, velMax());
-  $('hub').hidden = true; $('batalha').hidden = false; document.body.classList.add('lutando'); $('d-res').close(); scrollTo(0, 0);
+  $('hub').hidden = true; $('batalha').hidden = false; document.body.classList.add('lutando'); $('campo').append($('avisos')); $('d-res').close(); scrollTo(0, 0);
   $('h-grau').textContent = 'Grau ' + B.grau; $('b-pausa').textContent = 'Pausar'; ondaVista = 0; medir(); linhas('bat'); mostraVel(); $('orb-pos').value = (S.orbPos ?? 1) * 100; mostraOrbe();
 }
 function mostraOrbe() { $('orb-val').textContent = `${Math.round(B.s.orbPos)} de ${Math.round(B.s.orbR)}`; }
@@ -274,7 +280,7 @@ $('b-fim').onclick = () => { if (B) acabar(true); };
 $('b-iniciar').onclick = iniciar; $('r-denovo').onclick = iniciar;
 $('r-hub').onclick = () => { $('d-res').close(); hub(); };
 $('d-res').addEventListener('cancel', e => { e.preventDefault(); $('d-res').close(); hub(); });
-function hub() { B = null; $('batalha').hidden = true; $('hub').hidden = false; document.body.classList.remove('lutando'); tudo(); }
+function hub() { B = null; $('batalha').hidden = true; $('hub').hidden = false; document.body.classList.remove('lutando'); document.body.append($('avisos')); tudo(); }
 function acabar(quis) {
   const b = B; B = null; const c = MOTOR.creditos(b), o = b.onda, novo = o > (S.rec[b.grau] || 0);
   S.pend = null; S.cred += c; S.partidas++; if (novo) S.rec[b.grau] = o; salvar(true); som('fim');
@@ -292,7 +298,7 @@ function mudouOnda() {
 }
 function hudQuadro() {
   if (B.onda !== ondaVista) mudouOnda();
-  $('h-sup').textContent = 'Suprimentos ' + num(B.sup);
+  $('h-sup').textContent = 'Suprimentos ' + num(B.sup); $('h-cred').textContent = 'Créditos +' + num(MOTOR.creditos(B));
   $('h-vida').firstElementChild.style.transform = `scaleX(${B.hp / B.s.hp})`; $('h-vida').lastElementChild.textContent = `${num(Math.ceil(B.hp))} / ${num(B.s.hp)}` + (B.muro > 0 ? ` · muro ${num(B.muro)}` : '');
   $('h-tempo').firstElementChild.style.transform = `scaleX(${B.tOnda / TORRE.ondaSeg})`;
 }

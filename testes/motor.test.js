@@ -63,3 +63,7 @@ test('orbes: distância até o alcance do ataque, posição escolhida e dano pr�
      let v = 0; while (!v && b.t < 30) { const a = b.ini.map(e => [e, e.vida]); M.passo(b, 1 / 60); for (const [e, x] of a) if (e.vida < x) v = x - e.vida; } return v; };
   ok.equal(dano({}).toFixed(3), '68.000'); ok.equal(dano({ orbD: 20 }).toFixed(3), '136.000');
 });
+test('item no teto de valor não cobra mais', () => {
+  const b = M.nova(save({ perm: { critC: 280 } }), 1); b.sup = 1e9;
+  ok.equal(b.s.critC, .75); ok.equal(M.comprar(b, M.PORID.critC), false); ok.equal(b.sup, 1e9);
+});
