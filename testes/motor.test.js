@@ -45,3 +45,11 @@ test('liberação depende só do pagamento, e abre os itens ligados', () => {
   for (const u of D.UPGRADES) if (u.lib) { ok.ok(!M.liberado(save(), u), u.id); ok.ok(M.liberado(save({ lib: { [u.id]: true } }), u), u.id); ok.ok(F.libDia(u) > 0); }
   ok.ok(M.liberado(save({ lib: { orbQ: true } }), M.PORID.orbV));
 });
+test('itens contados: total do jogo é o limite e cada unidade custa caro', () => {
+  const u = M.PORID.orbQ;
+  ok.equal(F.total(u, 2, 1, 3), 7); ok.equal(F.total(u, 7, 7, 7), 8);
+  ok.deepEqual([0, 1, 6].map(n => F.custo(u, n, 'perm')), [22500, 45000, 1440000]);
+  ok.deepEqual([0, 1].map(n => F.custoPesq(u, n)), [13500, 27000]); ok.equal(F.segPesq(0, 0, u), 7200);
+  const b = M.nova(save({ lib: { orbQ: true }, perm: { orbQ: 3 }, pesq: { orbQ: 3 } }), 1); b.sup = 1e9;
+  ok.equal(M.comprar(b, u), true); ok.equal(b.s.orbQ, 8); ok.equal(M.comprar(b, u), false);
+});

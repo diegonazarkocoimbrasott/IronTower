@@ -38,7 +38,7 @@ Ainda não tem: cartas, módulos, relíquias, armas definitivas, cosméticos, mi
 
 ## Mudanças pedidas depois do GDD
 
-- **Liberação e pesquisa (substitui as seções 6.8, 9 e parte da 13).** O item é liberado só com pagamento, em créditos ou diamantes. A liberação abre o item nos permanentes, na partida e na pesquisa. Cada item tem a própria pesquisa: cada nível soma 0,5% do valor permanente dele. Itens contados em unidades ganham +1 a cada 50 níveis. Cronocompressão, Propulsão Temporal e Otimização de Recursos ficam em "Geral".
+- **Liberação e pesquisa (substitui as seções 6.8, 9 e parte da 13).** O item é liberado só com pagamento, em créditos ou diamantes. A liberação abre o item nos permanentes, na partida e na pesquisa. Cada item tem a própria pesquisa: cada nível soma 0,5% do valor permanente dele. Nos itens contados em unidades (alvos, orbes, reviver), cada nível de pesquisa dá +1, e permanente + partida + pesquisa somam no máximo o total do GDD 8.4. O preço dobra a cada unidade que o jogador já tem no permanente e na pesquisa (`UNID` em `dados.js`). Cronocompressão, Propulsão Temporal e Otimização de Recursos ficam em "Geral".
 - **Economia no início.** Dinheiro, moedas e melhorias gratuitas começam abertos. Os saltos de nível do inimigo são os itens mais caros de liberar (250.000 e 300.000 créditos).
 - **Ganhos da economia.** Com os números da seção 8.3 essas compras quase nunca se pagavam, então os ganhos subiram (`dados.js`).
 - **Ataques.** `tiro*.svg` é o projétil e `golpe*.svg` é o impacto, cada um em versão normal, `-critico` e `-super`.

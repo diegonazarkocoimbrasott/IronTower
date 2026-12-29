@@ -26,7 +26,7 @@ const MOTOR = (() => {
   function custo(b, u) { return F.custo(u, b.part[u.id] || 0); }
   function comprar(b, u) {
     const n = b.part[u.id] || 0, c = custo(b, u);
-    if (!liberado(b.save, u) || n + (u.tipo === 'conta' ? b.save.perm[u.id] || 0 : 0) >= F.nivelMax(u) || b.sup < c) return false;
+    if (!liberado(b.save, u) || n + (u.tipo === 'conta' ? (b.save.perm[u.id] || 0) + ((b.save.pesq || {})[u.id] || 0) : 0) >= F.nivelMax(u) || b.sup < c) return false;
     const g = { ataque: 'gAta', defesa: 'gDef', economia: 'gEco' }[u.ramo];
     const gratis = b.s.tem(g) && Math.random() < b.s[g];
     if (!gratis) b.sup -= c;

@@ -122,14 +122,22 @@ const DADOS = (() => {
   const PESQ = {
     niveis: 100,
     ganho: .005,          // cada nível soma 0,5% do valor permanente do item
-    niveisPorUnidade: 50, // itens contados em unidades (alvos, orbes, reviver): +1 a cada 50 níveis
     custoItem: .4, curvaItem: 1.10, // custo = 40% da base do item × 1,10^nível (AJUSTE)
     custoBase: 40,        // pesquisas gerais, com a curva 1,18
     creditosPorDiamante: 200, // preço de liberação em diamantes = créditos ÷ 200 (AJUSTE)
     segBase: 30, segCurva: 1.12, slotsGratis: 2, slots: [400, 800, 1500, 2500] };
 
+  // Itens contados em unidades (tipo conta: alvos, orbes, reviver). Pedido do Diego (29/12/2026):
+  // permanente + partida + pesquisa somam no máximo o total do jogo (cap), e cada unidade custa caro. AJUSTE nos valores.
+  // custo da unidade nº n+1 = base do item × mult × curva^n. seg = tempo da 1ª unidade na pesquisa.
+  const UNID = {
+    perm: { mult: 100, curva: 2 },              // CRÉDITOS
+    part: { mult: 10, curva: 1.6 },             // SUPRIMENTOS
+    pesq: { mult: 60, curva: 2, seg: 7200, segCurva: 2 }, // CRÉDITOS e tempo
+  };
+
   const F = {
-    custo: (u, nivel) => u.custo * Math.pow(ECON.curva, nivel + 1),
+    custo: (u, nivel, modo = 'part') => u.tipo === 'conta' ? u.custo * UNID[modo].mult * Math.pow(UNID[modo].curva, nivel) : u.custo * Math.pow(ECON.curva, nivel + 1),
     ataqueGrau: g => 1 + .35 * (g - 1),
     vidaGrau: g => 1 + .30 * (g - 1),
     creditoGrau: g => 1 + .8 * (g - 1) + .15 * Math.max(0, g - 29),
@@ -138,15 +146,15 @@ const DADOS = (() => {
     qtd: onda => 10 + Math.floor(onda / 100),
     pesos: onda => PESOS.find(p => onda <= p[0])[1],
     velMax: n => 1 + .09 * n,
-    custoPesq: (u, n) => u ? u.custo * PESQ.custoItem * Math.pow(PESQ.curvaItem, n + 1) : PESQ.custoBase * Math.pow(ECON.curva, n + 1),
+    custoPesq: (u, n) => u && u.tipo === 'conta' ? F.custo(u, n, 'pesq') : u ? u.custo * PESQ.custoItem * Math.pow(PESQ.curvaItem, n + 1) : PESQ.custoBase * Math.pow(ECON.curva, n + 1),
     libDia: u => Math.ceil(u.lib / PESQ.creditosPorDiamante),
-    segPesq: (n, crono) => PESQ.segBase * Math.pow(PESQ.segCurva, n) * (1 - .005 * crono),
+    segPesq: (n, crono, u) => (u && u.tipo === 'conta' ? UNID.pesq.seg * Math.pow(UNID.pesq.segCurva, n) : PESQ.segBase * Math.pow(PESQ.segCurva, n)) * (1 - .005 * crono),
     acelerar: seg => Math.max(1, Math.ceil(10 * Math.pow(seg / 3600, .85))),
     nivelMax: u => u.tipo === 'conta' ? u.cap - u.b : NIVEL_MAX,
     // valor final do item: permanente + partida + pesquisa. A pesquisa rende sobre o valor permanente.
     total(u, perm, part, pesq = 0) {
       const v = F.valor(u, perm, part);
-      if (u.tipo === 'conta') return Math.min(u.cap, v + Math.floor(pesq / PESQ.niveisPorUnidade));
+      if (u.tipo === 'conta') return Math.min(u.cap, v + pesq);
       if (u.tipo === 'tempo') return v / (1 + PESQ.ganho * pesq);
       return Math.min(u.cap, v + F.valor(u, perm, 0) * PESQ.ganho * pesq);
     },
@@ -158,6 +166,6 @@ const DADOS = (() => {
       return Math.min(u.cap, u.b * (1 + u.g * N));
     },
   };
-  return { VERSAO, TORRE, ECON, INIMIGOS, TIPOS: Object.keys(INIMIGOS), UPGRADES, GERAIS, PESQ, F };
+  return { VERSAO, TORRE, ECON, INIMIGOS, TIPOS: Object.keys(INIMIGOS), UPGRADES, GERAIS, PESQ, UNID, F };
 })();
 if (typeof module !== 'undefined') module.exports = DADOS;

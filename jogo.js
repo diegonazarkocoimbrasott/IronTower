@@ -6,7 +6,7 @@ const RAMOS = [['ataque', 'Ataque'], ['defesa', 'Defesa'], ['economia', 'Economi
 const GRUPOS = [...RAMOS, ['geral', 'Geral']];
 
 /* ---------- save ---------- */
-const novoSave = () => ({ v: 3, t: 0, cred: 0, dia: 0, frag: 0, perm: {}, lib: {}, pesq: {}, ativas: [], slots: PESQ.slotsGratis,
+const novoSave = () => ({ v: 4, t: 0, cred: 0, dia: 0, frag: 0, perm: {}, lib: {}, pesq: {}, ativas: [], slots: PESQ.slotsGratis,
   grau: 1, grauMax: 1, rec: {}, partidas: 0, vel: 1, som: true, teste: false, pend: null });
 let S = novoSave();
 try { const g = localStorage.getItem(CHAVE); if (g) S = Object.assign(S, { v: 1 }, JSON.parse(g)); } catch (e) {}
@@ -25,7 +25,15 @@ function migrar(s) {
     s.ativas = s.ativas.filter(a => !de[a.id]);
     for (const k in de) { if (s.pesq[k]) for (const id of de[k]) s.pesq[id] = Math.max(s.pesq[id] || 0, s.pesq[k]); delete s.pesq[k]; }
   }
-  s.v = 3; return s;
+  // v4: nos itens contados, cada nível de pesquisa vale 1 unidade. Os níveis antigos que não somavam unidade voltam em créditos.
+  if (s.v < 4) for (const u of UPGRADES) if (u.tipo === 'conta') {
+    const n = s.pesq[u.id] || 0, custoAntigo = k => u.custo * .4 * Math.pow(1.1, k + 1), a = s.ativas.findIndex(x => x.id === u.id);
+    if (a >= 0) { s.cred += custoAntigo(n); s.ativas.splice(a, 1); }
+    const un = Math.max(0, Math.min(Math.floor(n / 50), F.nivelMax(u) - (s.perm[u.id] || 0)));
+    for (let k = Math.floor(n / 50) * 50; k < n; k++) s.cred += custoAntigo(k);
+    if (n) s.pesq[u.id] = un;
+  }
+  s.v = 4; return s;
 }
 migrar(S);
 const tBoot = S.t;
@@ -87,10 +95,10 @@ const desconto = () => (1 - .004 * nivelP('otimizacao')) * (1 - F.descontoGrau(S
 let ramo = { perm: 'ataque', bat: 'ataque' }, qtd = { perm: 1, bat: 1 }, aba = 'perm', cat = 'ataque', B = null;
 function plano(modo, u) {              // quanto a compra leva e quanto custa
   const n0 = (modo === 'perm' ? S.perm : B.part)[u.id] || 0, caixa = modo === 'perm' ? S.cred : B.sup;
-  const outro = u.tipo === 'conta' && modo === 'bat' ? S.perm[u.id] || 0 : 0;
+  const outro = u.tipo !== 'conta' ? 0 : nivelP(u.id) + (modo === 'bat' ? S.perm[u.id] || 0 : S.ativas.some(a => a.id === u.id) ? 1 : 0);   // unidades já usadas do total
   const teto = F.nivelMax(u) - outro, k = modo === 'perm' ? desconto() : 1, quer = qtd[modo];
   let n = n0, tot = 0;
-  while (n < teto && n - n0 < (quer || 500)) { const c = F.custo(u, n) * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
+  while (n < teto && n - n0 < (quer || 500)) { const c = F.custo(u, modo === 'perm' ? n + outro : n, modo === 'perm' ? 'perm' : 'part') * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
   return { n0, qtd: n - n0, tot, max: n0 >= teto, pode: n > n0 && tot <= caixa };
 }
 function compra(modo, u) {
@@ -104,9 +112,14 @@ function libera(u, moeda) {              // abre o item no permanente e na pesqu
   if (S[moeda] < c) { aviso(`Faltam ${num(c - S[moeda])} ${moeda === 'dia' ? 'diamantes' : 'créditos'}`); return false; }
   S[moeda] -= c; S.lib[u.id] = true; salvar(true); som('compra'); aviso(u.nome + ' liberado'); return true;
 }
-const custoP = id => F.custoPesq(MOTOR.PORID[id], nivelP(id)), tempoP = id => F.segPesq(nivelP(id), nivelP('crono'));
+// nos itens contados, preço e tempo seguem as unidades que o jogador já tem, somando permanente e pesquisa
+const degrau = id => nivelP(id) + (conta(id) ? S.perm[id] || 0 : 0);
+const custoP = id => F.custoPesq(MOTOR.PORID[id], degrau(id)), tempoP = id => F.segPesq(degrau(id), nivelP('crono'), MOTOR.PORID[id]);
+const conta = id => MOTOR.PORID[id]?.tipo === 'conta';
+// nível máximo da pesquisa: 100, ou o que falta para o total do jogo nos itens contados
+const maxP = id => conta(id) ? Math.max(nivelP(id), F.nivelMax(MOTOR.PORID[id]) - (S.perm[id] || 0)) : PESQ.niveis;
 function pesquisar(id, desde = Date.now()) {
-  if (nivelP(id) >= PESQ.niveis || S.cred < custoP(id)) return false;
+  if (nivelP(id) >= maxP(id) || S.cred < custoP(id)) return false;
   S.cred -= custoP(id); S.ativas.push({ id, ini: desde, fim: desde + tempoP(id) * 1000 }); return true;
 }
 function tickPesquisa() {               // também cobre o tempo com o jogo fechado (GDD 16)
@@ -115,7 +128,7 @@ function tickPesquisa() {               // também cobre o tempo com o jogo fech
     const a = S.ativas[i];
     if (a.fim > Date.now()) { i++; continue; }
     S.ativas.splice(i, 1); S.pesq[a.id] = nivelP(a.id) + 1; ganhos[a.id] = (ganhos[a.id] || 0) + 1; mudou = true;
-    if (!a.parar) pesquisar(a.id, a.fim);
+    if (!conta(a.id)) pesquisar(a.id, a.fim);   // itens contados são caros: o próximo só começa quando o jogador mandar
   }
   if (mudou) { for (const id in ganhos) aviso(`Pesquisa ${nomeDe(id)}: nível ${nivelP(id)}` + (ganhos[id] > 1 ? ` (+${ganhos[id]})` : '')); if (B) MOTOR.recalc(B); salvar(); }
   return mudou;
@@ -141,7 +154,7 @@ function valores(modo) {
   for (const b of el.querySelectorAll('[data-up]')) {
     const u = MOTOR.PORID[b.dataset.up], p = plano(modo, u), pe = S.perm[u.id] || 0, pa = modo === 'bat' ? p.n0 : 0;
     const v = val(u, total(u, pe, pa)), d = val(u, modo === 'bat' ? total(u, pe, pa + p.qtd) : total(u, pe + p.qtd, 0));
-    const t = `Nível ${nf.format(p.n0)} · ${v}` + (p.max || v === d ? '' : ` → ${d}`), c = p.max ? 'MÁX' : num(Math.ceil(p.tot)) + (p.qtd > 1 ? ` (+${p.qtd})` : '');
+    const t = (u.tipo === 'conta' ? `${v} de ${u.cap}` : `Nível ${nf.format(p.n0)} · ${v}`) + (p.max || v === d ? '' : ` → ${d}`), c = p.max ? 'MÁX' : num(Math.ceil(p.tot)) + (p.qtd > 1 ? ` (+${p.qtd})` : '');
     if (b.children[1].textContent !== t) b.children[1].textContent = t;
     if (b.children[2].textContent !== c) b.children[2].textContent = c;
     b.classList.toggle('sem', !p.pode && !p.max);
@@ -161,7 +174,7 @@ function desenhaDesb() {
 }
 function efeitoP(u) {                   // o que a pesquisa do item já dá e o que o próximo nível dá
   const n = nivelP(u.id), pe = S.perm[u.id] || 0, max = n >= PESQ.niveis;
-  if (u.tipo === 'conta') return `+${Math.floor(n / PESQ.niveisPorUnidade)} · mais 1 a cada ${PESQ.niveisPorUnidade} níveis`;
+  if (u.tipo === 'conta') { const t = total(u, pe, 0); return `${t} de ${u.cap} no total do jogo · ` + (t >= u.cap ? 'completo' : `cada nível dá +1`); }
   if (!F.valor(u, pe, 0)) return 'Só rende depois do 1º nível permanente';
   const p = x => nf1.format(x * PESQ.ganho * 100) + '%', fino = v => v >= 1e4 ? num(v) : u.f[0] === '%' ? nf2.format(v * 100) + '%' : 'nu'.includes(u.f) ? nf2.format(v) : val(u, v), a = fino(total(u, pe, 0, n)), b = fino(total(u, pe, 0, n + 1));
   return `+${p(n)}` + (max ? '' : ` → +${p(n + 1)}`) + ` sobre o permanente · ${a}` + (max || a === b ? '' : ` → ${b}`);
@@ -174,7 +187,7 @@ function desenhaPesq() {
   const item = (id, nome, ef) => {
     const n = nivelP(id);
     if (S.ativas.some(x => x.id === id)) return `<button class="up" data-acel="${id}"><strong>${nome} · nível ${n}</strong><small>${ef}</small><em></em><u><i></i></u></button>`;
-    if (n >= PESQ.niveis) return `<div class="up"><strong>${nome}</strong><small>${ef}</small><em>MÁX</em></div>`;
+    if (n >= maxP(id)) return `<div class="up"><strong>${nome}</strong><small>${ef}</small><em>MÁX</em></div>`;
     return `<button class="up ${S.cred < custoP(id) || S.ativas.length >= S.slots ? 'sem' : ''}" data-pesq="${id}"><strong>${nome} · nível ${n}</strong><small>${ef}</small><em>${num(Math.ceil(custoP(id)))}<span>${dur(tempoP(id))}</span></em></button>`;
   };
   if (cat === 'geral') $('l-pesq').innerHTML = GERAIS.map(p => S.grauMax < p.grau ? `<div class="up trava"><strong>${CAD}${p.nome}</strong><small>Abre no grau ${p.grau}. ${p.efeito(0)}</small></div>` : item(p.id, p.nome, p.efeito(nivelP(p.id)))).join('');
@@ -349,7 +362,7 @@ $('c-som').onchange = e => { S.som = e.target.checked; salvar(); };
 $('c-teste').onchange = e => { S.teste = e.target.checked; $('teste').hidden = !S.teste; salvar(); };
 $('t-cred').onclick = () => { S.cred += 1e5; salvar(); tudo(); };
 $('t-dia').onclick = () => { S.dia += 1000; salvar(); tudo(); };
-$('t-pesq').onclick = () => { if (!S.ativas.length) return aviso('Nenhuma pesquisa em andamento'); for (const a of S.ativas) S.pesq[a.id] = Math.min(PESQ.niveis, nivelP(a.id) + 10); S.ativas = S.ativas.filter(a => nivelP(a.id) < PESQ.niveis); salvar(); tudo(); aviso('+10 níveis'); };
+$('t-pesq').onclick = () => { if (!S.ativas.length) return aviso('Nenhuma pesquisa em andamento'); for (const a of S.ativas) S.pesq[a.id] = Math.min(maxP(a.id), nivelP(a.id) + (conta(a.id) ? 1 : 10)); S.ativas = S.ativas.filter(a => nivelP(a.id) < maxP(a.id)); salvar(); tudo(); aviso('Pesquisas adiantadas'); };
 $('t-grau').onclick = () => { if (S.grauMax < 50) { S.grauMax++; S.dia += ECON.diamantesPorGrau; salvar(); tudo(); aviso(`Grau ${S.grauMax} aberto`); } };
 $('b-zerar').onclick = e => { if (e.target.textContent !== 'Tocar de novo para apagar tudo') { e.target.textContent = 'Tocar de novo para apagar tudo'; return; } for (const k in S) delete S[k]; Object.assign(S, novoSave()); salvar(true); $('d-aj').close(); tudo(); aviso('Progresso apagado'); };
 
