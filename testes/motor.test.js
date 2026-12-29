@@ -2,9 +2,9 @@ const test = require('node:test'), ok = require('node:assert/strict');
 const D = require('../dados.js'), M = require('../motor.js'), { F } = D;
 const save = (o = {}) => Object.assign({ perm: {}, lib: {} }, o);
 
-test('GDD 8: 17 + 21 + 12 parâmetros', () => {
+test('GDD 8: 17 + 21 + 12 parâmetros, mais 2 de orbes', () => {
   const n = r => D.UPGRADES.filter(u => u.ramo === r).length;
-  ok.deepEqual([n('ataque'), n('defesa'), n('economia')], [17, 21, 12]);
+  ok.deepEqual([n('ataque'), n('defesa'), n('economia')], [17, 23, 12]);
 });
 test('GDD 5.1: ondas 1 a 10 só têm Comum', () => { ok.deepEqual(F.pesos(10).slice(0, 2), [100, 0]); ok.equal(F.pesos(11).length, 12); });
 test('GDD 6: multiplicadores dos graus', () => {
@@ -18,7 +18,7 @@ test('GDD 3.6: inimigo que chega à torre paga suprimentos uma vez', () => {
   ok.equal(b.sup, D.ECON.porAbate); ok.ok(b.hp < b.s.hp);
 });
 test('sem melhorias a torre cai', () => { const b = M.nova(save(), 1); while (!b.fim && b.onda < 60) M.passo(b, 1 / 30); ok.ok(b.fim); });
-test('melhoria bloqueada não pode ser comprada', () => { const b = M.nova(save(), 1); b.sup = 1e9; ok.equal(M.comprar(b, M.PORID.multiC), false); ok.equal(M.comprar(b, M.PORID.dano), true); });
+test('melhoria bloqueada não pode ser comprada', () => { const b = M.nova(save(), 1); b.sup = 1e9; ok.equal(M.comprar(b, M.PORID.multiC), false); ok.ok(M.comprar(b, M.PORID.dano)); });
 test('tudo liberado, 150 ondas sem valores inválidos', () => {
   const lib = {}, perm = {}; for (const u of D.UPGRADES) { lib[u.id] = true; perm[u.id] = u.tipo === 'conta' ? 2 : 40; }
   const b = M.nova(save({ lib, perm }), 3); while (!b.fim && b.onda < 150) M.passo(b, 1 / 30);
@@ -51,5 +51,14 @@ test('itens contados: total do jogo é o limite e cada unidade custa caro', () =
   ok.deepEqual([0, 1, 6].map(n => F.custo(u, n, 'perm')), [22500, 45000, 1440000]);
   ok.deepEqual([0, 1].map(n => F.custoPesq(u, n)), [13500, 27000]); ok.equal(F.segPesq(0, 0, u), 7200);
   const b = M.nova(save({ lib: { orbQ: true }, perm: { orbQ: 3 }, pesq: { orbQ: 3 } }), 1); b.sup = 1e9;
-  ok.equal(M.comprar(b, u), true); ok.equal(b.s.orbQ, 8); ok.equal(M.comprar(b, u), false);
+  ok.ok(M.comprar(b, u)); ok.equal(b.s.orbQ, 8); ok.equal(M.comprar(b, u), false);
+});
+test('orbes: distância até o alcance do ataque, posição escolhida e dano próprio', () => {
+  const lib = { orbQ: true }, s = p => M.nova(save({ lib, ...p }), 1);
+  ok.equal(s({}).s.orbPos, 105);
+  const b = s({ perm: { orbR: 5000 } }); ok.equal(b.s.orbR, b.s.alc); b.sup = 1e9;
+  ok.equal(M.comprar(b, M.PORID.orbR), false, 'no limite, não cobra'); ok.ok(M.comprar(b, M.PORID.alc)); ok.equal(b.s.orbR, b.s.alc);
+  ok.equal(s({ orbPos: 0 }).s.orbPos, M.ORB_MIN);
+  const dano = perm => { const b = s({ perm }); b.s.cad = 1e-9; let v = 0; while (!v && b.t < 30) { const a = b.ini.map(e => [e, e.vida]); M.passo(b, 1 / 60); for (const [e, x] of a) if (e.vida < x) v = x - e.vida; } return v; };
+  ok.equal(dano({}).toFixed(3), '68.000'); ok.equal(dano({ orbD: 20 }).toFixed(3), '136.000');
 });

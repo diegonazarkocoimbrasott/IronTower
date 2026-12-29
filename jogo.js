@@ -75,7 +75,7 @@ const curto = x => x >= 1e6 ? num(x) : x >= 1e4 ? nf1.format(x / 1e3) + 'k' : nf
 const val = (u, v) => ({ n: () => v < 100 ? nf1.format(v) : num(v), '%': () => nf1.format(v * 100) + '%', '%s': () => nf2.format(v * 100) + '% HP/s', x: () => nf2.format(v) + 'x',
   '/s': () => nf2.format(v) + '/s', s: () => nf1.format(v) + ' s', u: () => nf.format(Math.round(v)), r: () => nf2.format(v), '#': () => nf.format(v) })[u.f]();
 const dur = s => s < 60 ? Math.ceil(s) + ' s' : s < 3600 ? Math.floor(s / 60) + ' min ' + Math.floor(s % 60) + ' s' : s < 86400 ? nf1.format(s / 3600) + ' h' : nf1.format(s / 86400) + ' dias';
-function aviso(t) { if ($('avisos').lastChild?.textContent === t) return; const p = document.createElement('p'); p.textContent = t; $('avisos').append(p); while ($('avisos').children.length > 3) $('avisos').firstChild.remove(); setTimeout(() => p.remove(), 3600); }
+function aviso(t, repete) { if (!repete && $('avisos').lastChild?.textContent === t) return; const p = document.createElement('p'); p.textContent = t; $('avisos').append(p); while ($('avisos').children.length > 3) $('avisos').firstChild.remove(); setTimeout(() => p.remove(), 3600); }
 
 /* ---------- som ---------- */
 let ac = null; const ultSom = {};
@@ -90,7 +90,8 @@ addEventListener('pointerdown', () => { try { ac = ac || new AudioContext(); ac.
 /* ---------- regras do hub ---------- */
 const nivelP = id => S.pesq[id] || 0;
 const geral = id => GERAIS.find(p => p.id === id), nomeDe = id => (MOTOR.PORID[id] || geral(id)).nome;
-const total = (u, pe, pa, pq = nivelP(u.id)) => F.total(u, pe, pa, pq);
+const alcance = () => B ? B.s.alc : F.total(MOTOR.PORID.alc, S.perm.alc || 0, 0, nivelP('alc'));
+const total = (u, pe, pa, pq = nivelP(u.id)) => { const v = F.total(u, pe, pa, pq); return u.id === 'orbR' ? Math.min(v, alcance()) : v; };
 const desconto = () => (1 - .004 * nivelP('otimizacao')) * (1 - F.descontoGrau(S.grauMax));
 let ramo = { perm: 'ataque', bat: 'ataque' }, qtd = { perm: 1, bat: 1 }, aba = 'perm', cat = 'ataque', B = null;
 function plano(modo, u) {              // quanto a compra leva e quanto custa
@@ -98,13 +99,14 @@ function plano(modo, u) {              // quanto a compra leva e quanto custa
   const outro = u.tipo !== 'conta' ? 0 : nivelP(u.id) + (modo === 'bat' ? S.perm[u.id] || 0 : S.ativas.some(a => a.id === u.id) ? 1 : 0);   // unidades já usadas do total
   const teto = F.nivelMax(u) - outro, k = modo === 'perm' ? desconto() : 1, quer = qtd[modo];
   let n = n0, tot = 0;
-  while (n < teto && n - n0 < (quer || 500)) { const c = F.custo(u, modo === 'perm' ? n + outro : n, modo === 'perm' ? 'perm' : 'part') * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
-  return { n0, qtd: n - n0, tot, max: n0 >= teto, pode: n > n0 && tot <= caixa };
+  const cheio = k => u.id === 'orbR' && total(u, modo === 'perm' ? k : S.perm.orbR || 0, modo === 'perm' ? 0 : k) >= alcance();   // já chegou ao alcance do ataque
+  while (n < teto && !cheio(n) && n - n0 < (quer || 500)) { const c = F.custo(u, modo === 'perm' ? n + outro : n, modo === 'perm' ? 'perm' : 'part') * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
+  return { n0, qtd: n - n0, tot, max: n0 >= teto || cheio(n0), pode: n > n0 && tot <= caixa };
 }
 function compra(modo, u) {
   const p = plano(modo, u); if (!p.pode) return false;
   if (modo === 'perm') { S.cred -= p.tot; S.perm[u.id] = p.n0 + p.qtd; salvar(); }
-  else { let g = 0; for (let i = 0; i < p.qtd; i++) { const r = MOTOR.comprar(B, u); if (!r) break; if (r === 'gratis') g++; } if (g) aviso(g > 1 ? g + ' melhorias grátis!' : 'Melhoria grátis!'); }
+  else { let g = 0; for (let i = 0; i < p.qtd; i++) { const r = MOTOR.comprar(B, u); if (!r) break; if (r === 'gratis') g++; } if (g) aviso(`Grátis: ${u.nome} +${g} ${g > 1 ? 'níveis' : 'nível'}`, true); }
   som('compra'); return true;
 }
 function libera(u, moeda) {              // abre o item no permanente e na pesquisa
@@ -147,7 +149,7 @@ function linhas(modo) {
   const pri = ok.filter(inicio), resto = ok.filter(u => !inicio(u));
   el.innerHTML = (pri.length ? '<p class="tit">Prioridades do início</p>' + pri.map(item).join('') + (resto.length ? '<p class="tit">Mais à frente</p>' : '') : '') + resto.map(item).join('')
     + (modo === 'perm' && nao.length ? `<p class="tit">Bloqueados</p>` + nao.map(trava).join('') : '');
-  el.scrollTop = 0; valores(modo);
+  el.scrollTop = 0; if (modo === 'bat') $('orbe').hidden = ramo.bat !== 'defesa' || !S.lib.orbQ; valores(modo);
 }
 function valores(modo) {
   const el = $(modo === 'perm' ? 'l-perm' : 'l-bat');
@@ -259,8 +261,11 @@ function iniciar() {
   if (S.grau > S.grauMax) return;
   B = MOTOR.nova(S, S.grau); pausa = false; raio = B.s.alc + 85; S.vel = Math.min(S.vel, velMax());
   $('hub').hidden = true; $('batalha').hidden = false; document.body.classList.add('lutando'); $('d-res').close(); scrollTo(0, 0);
-  $('h-grau').textContent = 'Grau ' + B.grau; $('b-pausa').textContent = 'Pausar'; ondaVista = 0; medir(); linhas('bat'); mostraVel();
+  $('h-grau').textContent = 'Grau ' + B.grau; $('b-pausa').textContent = 'Pausar'; ondaVista = 0; medir(); linhas('bat'); mostraVel(); $('orb-pos').value = (S.orbPos ?? 1) * 100; mostraOrbe();
 }
+function mostraOrbe() { $('orb-val').textContent = `${Math.round(B.s.orbPos)} de ${Math.round(B.s.orbR)}`; }
+$('orb-pos').oninput = e => { S.orbPos = e.target.value / 100; MOTOR.recalc(B); mostraOrbe(); };
+$('orb-pos').onchange = () => salvar();
 function mostraVel() { const m = velMax(); $('v-val').textContent = nf1.format(S.vel) + 'x'; $('v-menos').disabled = S.vel <= 1; $('v-mais').disabled = S.vel >= m; $('v-mais').title = m < 10 ? 'A pesquisa Propulsão Temporal aumenta o limite' : ''; }
 $('v-mais').onclick = () => { S.vel = Math.min(velMax(), Math.floor(S.vel) + 1); mostraVel(); };
 $('v-menos').onclick = () => { S.vel = Math.max(1, Math.ceil(S.vel) - 1); mostraVel(); };
@@ -318,7 +323,7 @@ function desenha() {
     texto(curto(e.vida), e.x, y - 5, Math.max(11, 10 / k), '#fbeedd'); cx.globalAlpha = 1;
   }
   if (!torre) dTorre();
-  if (B.s.tem('orbQ')) for (let i = 0; i < B.s.orbQ; i++) { const a = B.orbAng + i * Math.PI * 2 / B.s.orbQ; cx.fillStyle = '#1d1311'; circ(Math.cos(a) * 105, Math.sin(a) * 105, 11); cx.fill(); cx.fillStyle = '#6fd3da'; circ(Math.cos(a) * 105, Math.sin(a) * 105, 8); cx.fill(); }
+  if (B.s.tem('orbQ')) for (let i = 0; i < B.s.orbQ; i++) { const a = B.orbAng + i * Math.PI * 2 / B.s.orbQ; cx.fillStyle = '#1d1311'; circ(Math.cos(a) * B.s.orbPos, Math.sin(a) * B.s.orbPos, 11); cx.fill(); cx.fillStyle = '#6fd3da'; circ(Math.cos(a) * B.s.orbPos, Math.sin(a) * B.s.orbPos, 8); cx.fill(); }
   for (const p of B.proj) {
     const im = ARTE[TIROS[p.crit]], L = [34, 48, 60][p.crit] * (p.salto ? .8 : 1); if (!im) continue;
     cx.save(); cx.translate(p.x, p.y); cx.rotate(p.a || 0); cx.drawImage(im, -L * .7, -L / 2, L, L); cx.restore();
@@ -345,7 +350,7 @@ function laco(t) {
     let r = dt * S.vel; while (r > 1e-6 && !B.fim) { const p = Math.min(r, 1 / 60); MOTOR.passo(B, p); r -= p; }
     for (const s of new Set(B.sons)) som(s); B.sons.length = 0;
   }
-  desenha(); hudQuadro(); if (++quadro % 12 === 0) valores('bat');
+  desenha(); hudQuadro(); if (++quadro % 12 === 0) { valores('bat'); mostraOrbe(); }
   if (B.fim) acabar(false);
 }
 setInterval(() => {

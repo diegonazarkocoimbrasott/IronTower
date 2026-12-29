@@ -86,6 +86,9 @@ body.lutando #topo{display:none}
 #prox img{width:24px;height:24px}
 #prox b{margin-left:auto;padding-left:10px}
 #loja{display:flex;flex-direction:column;min-height:0;padding:0 12px}
+#orbe{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
+#orbe input{flex:1;accent-color:var(--ac);height:32px}
+#orbe b{font-size:17px;min-width:76px;text-align:right}
 dialog{border:0;border-radius:14px;background:var(--pan);color:var(--ink);padding:22px;width:min(420px,calc(100vw - 32px));box-shadow:0 20px 60px #000a}
 dialog[open]{display:grid;gap:12px}
 dialog::backdrop{background:#120a07b8}

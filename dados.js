@@ -83,6 +83,9 @@ const DADOS = (() => {
     U(D,'empF','Força do Empurrão',130,'mult',30,E(.5),INF,'u',50000),
     U(D,'orbV','Velocidade do Orbe',120,'mult',1.2,E(.3),INF,'r',0,'orbQ'),
     U(D,'orbQ','Quantidade de Orbes',225,'conta',1,1,8,'#',45000),
+    // Pedido do Diego (29/12/2026), fora do GDD. A distância vai até o alcance do ataque (ver recalc em motor.js).
+    U(D,'orbD','Dano do Orbe',140,'mult',1,E(1),INF,'%',0,'orbQ'),
+    U(D,'orbR','Distância do Orbe',130,'mult',105,E(.3),400,'u',0,'orbQ'),
     U(D,'chq','Onda de Choque',140,'soma',.5,E(.5),INF,'%',50000),
     U(D,'chqF','Frequência da Onda de Choque',150,'tempo',10,E(.5),0,'s',0,'chq'),
     U(D,'minC','Chance de Mina Terrestre',175,'soma',0,E(.04),.5,'%'),

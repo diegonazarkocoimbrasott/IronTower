@@ -5,6 +5,7 @@ const MOTOR = (() => {
   const PORID = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
   const liberado = (save, u) => u.pai ? !!save.lib[u.pai] : !u.lib || !!save.lib[u.id];
 
+  const ORB_MIN = 60;
   function nova(save, grau) {
     const b = {
       grau, t: 0, onda: 0, tOnda: 0, fila: [], ini: [], proj: [], minas: [], fx: [], sons: [],
@@ -18,6 +19,8 @@ const MOTOR = (() => {
   function recalc(b) {
     const antes = b.s.hp || 0, s = {};
     for (const u of UPGRADES) s[u.id] = F.total(u, b.save.perm[u.id] || 0, b.part[u.id] || 0, (b.save.pesq || {})[u.id] || 0);
+    s.orbR = Math.min(s.orbR, s.alc);        // o orbe nunca passa do alcance do ataque
+    s.orbPos = ORB_MIN + (s.orbR - ORB_MIN) * (b.save.orbPos ?? 1);   // distância escolhida pelo jogador
     s.tem = id => liberado(b.save, PORID[id]);
     s.muroHp = s.tem('muro') ? s.hp * s.muro * s.muroV : 0;
     b.s = s;
@@ -26,7 +29,7 @@ const MOTOR = (() => {
   function custo(b, u) { return F.custo(u, b.part[u.id] || 0); }
   function comprar(b, u) {
     const n = b.part[u.id] || 0, c = custo(b, u);
-    if (!liberado(b.save, u) || n + (u.tipo === 'conta' ? (b.save.perm[u.id] || 0) + ((b.save.pesq || {})[u.id] || 0) : 0) >= F.nivelMax(u) || b.sup < c) return false;
+    if (!liberado(b.save, u) || n + (u.tipo === 'conta' ? (b.save.perm[u.id] || 0) + ((b.save.pesq || {})[u.id] || 0) : 0) >= F.nivelMax(u) || b.sup < c || (u.id === 'orbR' && b.s.orbR >= b.s.alc)) return false;
     const g = { ataque: 'gAta', defesa: 'gDef', economia: 'gEco' }[u.ramo];
     const gratis = b.s.tem(g) && Math.random() < b.s[g];
     if (!gratis) b.sup -= c;
@@ -171,8 +174,8 @@ const MOTOR = (() => {
     if (s.tem('orbQ')) {
       b.orbAng += s.orbV * dt;
       for (let i = 0; i < s.orbQ; i++) {
-        const a = b.orbAng + i * Math.PI * 2 / s.orbQ, x = Math.cos(a) * 105, y = Math.sin(a) * 105;
-        for (const e of b.ini) if (e.vida > 0 && b.t > e.orb && Math.hypot(e.x - x, e.y - y) < e.d.tam * .4 + 9) { e.orb = b.t + .5; ferir(b, e, s.dano); }
+        const a = b.orbAng + i * Math.PI * 2 / s.orbQ, x = Math.cos(a) * s.orbPos, y = Math.sin(a) * s.orbPos;
+        for (const e of b.ini) if (e.vida > 0 && b.t > e.orb && Math.hypot(e.x - x, e.y - y) < e.d.tam * .4 + 9) { e.orb = b.t + .5; ferir(b, e, s.dano * s.orbD); }
       }
     }
     if (s.tem('chq') && (b.tChq += dt) >= s.chqF) { b.tChq = 0; choque(b, s.chq); }
@@ -190,6 +193,6 @@ const MOTOR = (() => {
     if (b.sons.length > 20) b.sons.length = 20;
   }
   const creditos = b => Math.floor(F.creditos(Math.max(0, b.onda - 1), b.grau) + b.credExtra);
-  return { nova, passo, recalc, comprar, custo, liberado, creditos, PORID };
+  return { nova, passo, recalc, comprar, custo, liberado, creditos, PORID, ORB_MIN };
 })();
 if (typeof module !== 'undefined') module.exports = MOTOR;

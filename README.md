@@ -23,7 +23,7 @@ O save fica no navegador. Na versão publicada no Claude, também fica na conta 
 
 ## O que já tem
 
-Ondas infinitas, 12 inimigos, chefes, 50 parâmetros com nível permanente e de partida, 50 graus, pesquisa própria para cada item (avança com o jogo fechado), liberação de itens com créditos ou diamantes e três moedas no topo.
+Ondas infinitas, 12 inimigos, chefes, 52 parâmetros com nível permanente e de partida, 50 graus, pesquisa própria para cada item (avança com o jogo fechado), liberação de itens com créditos ou diamantes e três moedas no topo.
 
 Ainda não tem: cartas, módulos, relíquias, armas definitivas, cosméticos, missões, anúncios, compras e login próprio.
 
@@ -41,4 +41,5 @@ Ainda não tem: cartas, módulos, relíquias, armas definitivas, cosméticos, mi
 - **Liberação e pesquisa (substitui as seções 6.8, 9 e parte da 13).** O item é liberado só com pagamento, em créditos ou diamantes. A liberação abre o item nos permanentes, na partida e na pesquisa. Cada item tem a própria pesquisa: cada nível soma 0,5% do valor permanente dele. Nos itens contados em unidades (alvos, orbes, reviver), cada nível de pesquisa dá +1, e permanente + partida + pesquisa somam no máximo o total do GDD 8.4. O preço dobra a cada unidade que o jogador já tem no permanente e na pesquisa (`UNID` em `dados.js`). Cronocompressão, Propulsão Temporal e Otimização de Recursos ficam em "Geral".
 - **Economia no início.** Dinheiro, moedas e melhorias gratuitas começam abertos. Os saltos de nível do inimigo são os itens mais caros de liberar (250.000 e 300.000 créditos).
 - **Ganhos da economia.** Com os números da seção 8.3 essas compras quase nunca se pagavam, então os ganhos subiram (`dados.js`).
+- **Orbes.** Dano do Orbe e Distância do Orbe são itens novos, liberados junto com Quantidade de Orbes. A distância vai no máximo até o alcance do ataque, e na partida o jogador escolhe onde os orbes giram.
 - **Ataques.** `tiro*.svg` é o projétil e `golpe*.svg` é o impacto, cada um em versão normal, `-critico` e `-super`.
