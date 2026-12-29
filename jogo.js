@@ -162,7 +162,7 @@ function valores(modo) {
   for (const b of el.querySelectorAll('[data-up]')) {
     const u = MOTOR.PORID[b.dataset.up], p = plano(modo, u), pe = S.perm[u.id] || 0, pa = modo === 'bat' ? p.n0 : 0;
     const v = val(u, total(u, pe, pa)), d = val(u, modo === 'bat' ? total(u, pe, pa + p.qtd) : total(u, pe + p.qtd, 0));
-    const t = (u.tipo === 'conta' ? `${v} de ${u.cap}` : `Nível ${nf.format(p.n0)} de ${nf.format(p.teto)} · ${v}`) + (p.max || v === d ? '' : ` → ${d}`), c = p.max ? 'MÁX' : num(Math.ceil(p.tot)) + (p.qtd > 1 ? ` (+${p.qtd})` : '');
+    const t = (u.tipo === 'conta' ? `${v} de ${u.cap}` : p.teto ? `Nível ${nf.format(p.n0)} de ${nf.format(p.teto)} · ${v}` : `Completo pelo permanente · ${v}`) + (p.max || v === d ? '' : ` → ${d}`), c = p.max ? 'MÁX' : num(Math.ceil(p.tot)) + (p.qtd > 1 ? ` (+${p.qtd})` : '');
     if (b.children[1].textContent !== t) b.children[1].textContent = t;
     if (b.children[2].textContent !== c) b.children[2].textContent = c;
     b.classList.toggle('sem', !p.pode && !p.max); b.classList.toggle('max', p.max);
