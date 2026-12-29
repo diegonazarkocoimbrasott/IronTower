@@ -59,6 +59,7 @@ test('orbes: distância até o alcance do ataque, posição escolhida e dano pr�
   const b = s({ perm: { orbR: 5000 } }); ok.equal(b.s.orbR, b.s.alc); b.sup = 1e9;
   ok.equal(M.comprar(b, M.PORID.orbR), false, 'no limite, não cobra'); ok.ok(M.comprar(b, M.PORID.alc)); ok.equal(b.s.orbR, b.s.alc);
   ok.equal(s({ orbPos: 0 }).s.orbPos, M.ORB_MIN);
-  const dano = perm => { const b = s({ perm }); b.s.cad = 1e-9; let v = 0; while (!v && b.t < 30) { const a = b.ini.map(e => [e, e.vida]); M.passo(b, 1 / 60); for (const [e, x] of a) if (e.vida < x) v = x - e.vida; } return v; };
+  const dano = perm => { const b = s({ perm }); b.recarga = 1e9;   // só os orbes atacam
+     let v = 0; while (!v && b.t < 30) { const a = b.ini.map(e => [e, e.vida]); M.passo(b, 1 / 60); for (const [e, x] of a) if (e.vida < x) v = x - e.vida; } return v; };
   ok.equal(dano({}).toFixed(3), '68.000'); ok.equal(dano({ orbD: 20 }).toFixed(3), '136.000');
 });
