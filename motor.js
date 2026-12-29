@@ -1,11 +1,10 @@
 // Simulação da batalha. Não desenha nada: recebe o save e avança em passos fixos.
 const MOTOR = (() => {
   const D = typeof DADOS !== 'undefined' ? DADOS : require('./dados.js');
-  const { TORRE, ECON, INIMIGOS, TIPOS, UPGRADES, BONUS_PESQUISA, F } = D;
+  const { TORRE, ECON, INIMIGOS, TIPOS, UPGRADES, F } = D;
   const PORID = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
-  const liberado = (save, u) => u.pai ? !!save.lib[u.pai] : !u.req || !!save.lib[u.id];
+  const liberado = (save, u) => u.pai ? !!save.lib[u.pai] : !u.lib || !!save.lib[u.id];
 
-  const bonus = (b, id) => 1 + BONUS_PESQUISA[id] * ((b.save.pesq || {})[id] || 0);
   function nova(save, grau) {
     const b = {
       grau, t: 0, onda: 0, tOnda: 0, fila: [], ini: [], proj: [], minas: [], fx: [], sons: [],
@@ -18,7 +17,7 @@ const MOTOR = (() => {
   }
   function recalc(b) {
     const antes = b.s.hp || 0, s = {};
-    for (const u of UPGRADES) s[u.id] = F.valor(u, b.save.perm[u.id] || 0, b.part[u.id] || 0);
+    for (const u of UPGRADES) s[u.id] = F.total(u, b.save.perm[u.id] || 0, b.part[u.id] || 0, (b.save.pesq || {})[u.id] || 0);
     s.tem = id => liberado(b.save, PORID[id]);
     s.muroHp = s.tem('muro') ? s.hp * s.muro * s.muroV : 0;
     b.s = s;
@@ -42,7 +41,7 @@ const MOTOR = (() => {
   function chefe(onda) { return onda < 50 ? 'eliteTerra' : onda < 100 ? 'eliteVoador' : ['eliteTerra', 'eliteVoador', 'colosso'][(onda / 10) % 3 | 0]; }
   function proximaOnda(b) {
     if (b.onda > 0) {                       // onda superada
-      ganhar(b, ECON.porOnda * (1 + b.s.dOnda) * bonus(b, 'deposito'));
+      ganhar(b, ECON.porOnda * (1 + b.s.dOnda));
       b.credExtra += ECON.creditoOnda * b.s.mOnda * F.creditoGrau(b.grau);
       if (b.s.tem('recC') && Math.random() < b.s.recC) curar(b, b.s.hp * Math.min(b.s.recV, b.s.recM));
     }
@@ -65,7 +64,7 @@ const MOTOR = (() => {
   function ganhar(b, v) { b.sup += v; b.supTotal += v; }
   function pagar(b, e) {
     if (e.pago) return; e.pago = true; b.abates++;
-    const v = ECON.porAbate * e.d.ganho * (1 + b.s.bDin) * bonus(b, 'coleta');
+    const v = ECON.porAbate * e.d.ganho * (1 + b.s.bDin);
     ganhar(b, v);
     b.credExtra += ECON.creditoAbate * b.s.mElim * F.creditoGrau(b.grau);
   }
@@ -190,7 +189,7 @@ const MOTOR = (() => {
     for (const f of b.fx) f.t += dt; b.fx = b.fx.filter(f => f.t < f.d);
     if (b.sons.length > 20) b.sons.length = 20;
   }
-  const creditos = b => Math.floor(F.creditos(Math.max(0, b.onda - 1), b.grau) * bonus(b, 'mineracao') + b.credExtra);
-  return { nova, passo, comprar, custo, liberado, creditos, PORID };
+  const creditos = b => Math.floor(F.creditos(Math.max(0, b.onda - 1), b.grau) + b.credExtra);
+  return { nova, passo, recalc, comprar, custo, liberado, creditos, PORID };
 })();
 if (typeof module !== 'undefined') module.exports = MOTOR;

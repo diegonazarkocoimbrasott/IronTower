@@ -39,7 +39,7 @@ h1{font-size:28px;line-height:1.05}
 .seg{display:flex;background:#1f130f;border-radius:8px}
 .seg button{background:none;padding:4px 12px;font-size:17px;color:var(--fraco)}
 .seg [aria-pressed=true]{background:var(--pan2);color:var(--ink)}
-.cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0 8px}
+.cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:10px 0 8px}
 .lista{overflow-y:auto;flex:1;display:grid;gap:5px;align-content:start;grid-auto-rows:max-content;padding-bottom:16px;overscroll-behavior:contain}
 .up{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;width:100%;text-align:left;padding:7px 12px;background:var(--pan);align-items:center}
 .up:hover:not(:disabled){background:var(--pan2)}
@@ -49,7 +49,11 @@ h1{font-size:28px;line-height:1.05}
 .up em span{display:block;font-weight:400;font-size:13px;color:var(--fraco)}
 .up.sem{opacity:.68}
 .up.trava{background:#30201a;color:var(--fraco)}
-.up.trava.ok{color:var(--ink);background:var(--pan2)}
+.compra{grid-template-columns:minmax(0,1fr)}
+.compra div{display:flex;gap:6px;margin-top:5px}
+.compra button{flex:1;background:var(--pan);color:var(--fraco);padding:4px 8px;font-weight:600;font-size:15px}
+.compra button.ok{background:var(--lin);color:#8fdcff}
+.compra button.ok[data-moeda=dia]{color:#d3c5ff}
 .up u{grid-column:1/-1;height:5px;margin-top:5px;border-radius:3px;background:#1f130f;overflow:hidden;text-decoration:none}
 .up u i{display:block;height:100%;background:var(--ac)}
 .up.pulo{animation:pulo .18s}

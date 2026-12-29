@@ -34,3 +34,14 @@ test('tiro sai com o crítico já sorteado e gera golpe e número ao atingir', (
   for (let i = 0; i < 900; i++) { M.passo(b, 1 / 60); for (const f of b.fx) if (f.k === 'golpe' || f.k === 'num') vistos.add(f.k + f.crit); }
   for (const v of ['golpe0', 'golpe1', 'num0', 'num1']) ok.ok(vistos.has(v), v);
 });
+test('pesquisa rende uma pequena % sobre o valor permanente', () => {
+  const u = M.PORID.dano, p = F.valor(u, 10, 0);
+  ok.equal(F.total(u, 10, 0, 0), p); ok.equal(F.total(u, 10, 0, 20).toFixed(6), (p * 1.1).toFixed(6));
+  ok.equal((F.total(u, 10, 5, 20) - F.valor(u, 10, 5)).toFixed(6), (p * .1).toFixed(6), 'não multiplica o nível da partida');
+  ok.equal(F.total(M.PORID.critC, 9999, 0, 100), .75, 'respeita o teto');
+  ok.equal(M.nova(save({ perm: { dano: 10 }, pesq: { dano: 20 } }), 1).s.dano.toFixed(6), (p * 1.1).toFixed(6));
+});
+test('liberação depende só do pagamento, e abre os itens ligados', () => {
+  for (const u of D.UPGRADES) if (u.lib) { ok.ok(!M.liberado(save(), u), u.id); ok.ok(M.liberado(save({ lib: { [u.id]: true } }), u), u.id); ok.ok(F.libDia(u) > 0); }
+  ok.ok(M.liberado(save({ lib: { orbQ: true } }), M.PORID.orbV));
+});

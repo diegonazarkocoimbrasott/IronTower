@@ -47,9 +47,11 @@ const DADOS = (() => {
 
   // tipo: mult = b×(1+g×N) | soma = b+g×N | conta = b+níveis | tempo = b÷(1+g×N)
   // N = nível permanente × 0,5 + nível da partida (GDD 8). g já inclui ESCALA_GANHO quando E().
+  // lib = preço em CRÉDITOS para liberar o item (0 = já começa aberto). Também dá para pagar em DIAMANTES.
+  // pai = item que libera este junto. Cada item tem a própria pesquisa, que abre com a liberação.
   const E = x => x * ESCALA_GANHO / 100;
-  const U = (ramo, id, nome, custo, tipo, b, g, cap, f, req, nivel, lib, pai) =>
-    ({ ramo, id, nome, custo, tipo, b, g, cap, f, req, nivel, lib, pai });
+  const U = (ramo, id, nome, custo, tipo, b, g, cap, f, lib = 0, pai) =>
+    ({ ramo, id, nome, custo, tipo, b, g, cap, f, lib, pai });
   const A = 'ataque', D = 'defesa', M = 'economia', INF = 1/0;
   const UPGRADES = [
     U(A,'dano','Dano',100,'mult',68,E(1.5),INF,'n'),
@@ -57,39 +59,39 @@ const DADOS = (() => {
     U(A,'critD','Dano Crítico',75,'mult',1.5,E(2)/2,INF,'x'),
     U(A,'critC','Chance de Dano Crítico',150,'soma',.05,E(.05),.75,'%'),
     U(A,'alc','Alcance do Ataque',110,'mult',200,E(.03)*2,400,'u'),
-    U(A,'metro','Dano por Metro',90,'soma',1,E(.5),3,'x','penetracao',20,12000),
-    U(A,'multiC','Chance de Multidisparo',175,'soma',.05,E(.05),.6,'%','mira',25,18000),
-    U(A,'multiA','Alvos de Multidisparo',250,'conta',2,1,8,'#','mira',50,40000),
-    U(A,'rajC','Chance de Rajada',160,'soma',.03,E(.04),.5,'%','cadencia',30,22000),
-    U(A,'rajD','Duração de Rajada',120,'mult',1,E(.3),INF,'s','cadencia',60,55000),
-    U(A,'ricC','Chance de Ricochete',140,'soma',.05,E(.05),.6,'%','sensores',35,30000),
-    U(A,'ricA','Alvos de Ricochete',225,'conta',1,1,6,'#','sensores',70,75000),
-    U(A,'ricR','Alcance do Ricochete',130,'mult',80,E(.1),150,'u',null,0,0,'ricC'),
-    U(A,'supC','Chance de Supercrítico',200,'soma',.03,E(.03),.4,'%','cripto',40,42000),
-    U(A,'supD','Multiplicador de Supercrítico',150,'mult',2,E(.5),INF,'x','cripto',80,90000),
-    U(A,'qEsc','Quebra de Escudo',190,'soma',.05,E(.05),.8,'%','municao',45,48000),
-    U(A,'qArm','Chance de Quebra de Armadura',210,'soma',.05,E(.04),.7,'%','municao',90,110000),
+    U(A,'metro','Dano por Metro',90,'soma',1,E(.5),3,'x',12000),
+    U(A,'multiC','Chance de Multidisparo',175,'soma',.05,E(.05),.6,'%',18000),
+    U(A,'multiA','Alvos de Multidisparo',250,'conta',2,1,8,'#',40000),
+    U(A,'rajC','Chance de Rajada',160,'soma',.03,E(.04),.5,'%',22000),
+    U(A,'rajD','Duração de Rajada',120,'mult',1,E(.3),INF,'s',55000),
+    U(A,'ricC','Chance de Ricochete',140,'soma',.05,E(.05),.6,'%',30000),
+    U(A,'ricA','Alvos de Ricochete',225,'conta',1,1,6,'#',75000),
+    U(A,'ricR','Alcance do Ricochete',130,'mult',80,E(.1),150,'u',0,'ricC'),
+    U(A,'supC','Chance de Supercrítico',200,'soma',.03,E(.03),.4,'%',42000),
+    U(A,'supD','Multiplicador de Supercrítico',150,'mult',2,E(.5),INF,'x',90000),
+    U(A,'qEsc','Quebra de Escudo',190,'soma',.05,E(.05),.8,'%',48000),
+    U(A,'qArm','Chance de Quebra de Armadura',210,'soma',.05,E(.04),.7,'%',110000),
 
     U(D,'hp','HP da Torre',100,'mult',TORRE.vidaBase,E(2),INF,'n'),
     U(D,'regen','Regeneração de Vida',90,'soma',0,.0005,.05,'%s'),
-    U(D,'dFis','Defesa Física',150,'soma',0,E(.03),.9,'%','couraca',25,20000),
-    U(D,'dEne','Defesa Energética',150,'soma',0,E(.03),.9,'%','chassi',30,24000),
-    U(D,'dAbs','Defesa Absoluta',125,'soma',0,1,500,'n','nano',35,28000),
-    U(D,'esp','Dano de Espinhos',110,'soma',0,E(1),INF,'%','retaliacao',30,20000),
-    U(D,'roubo','Roubo de Vida',170,'soma',0,E(.02),.25,'%','cripto',50,40000),
-    U(D,'empC','Chance de Empurrar',150,'soma',.03,E(.04),.6,'%','couraca',40,32000),
-    U(D,'empF','Força do Empurrão',130,'mult',30,E(.5),INF,'u','couraca',60,50000),
-    U(D,'orbV','Velocidade do Orbe',120,'mult',1.2,E(.3),INF,'r',null,0,0,'orbQ'),
-    U(D,'orbQ','Quantidade de Orbes',225,'conta',1,1,8,'#','reator',45,45000),
-    U(D,'chq','Onda de Choque',140,'soma',.5,E(.5),INF,'%','reator',60,50000),
-    U(D,'chqF','Frequência da Onda de Choque',150,'tempo',10,E(.5),0,'s',null,0,0,'chq'),
+    U(D,'dFis','Defesa Física',150,'soma',0,E(.03),.9,'%',20000),
+    U(D,'dEne','Defesa Energética',150,'soma',0,E(.03),.9,'%',24000),
+    U(D,'dAbs','Defesa Absoluta',125,'soma',0,1,500,'n',28000),
+    U(D,'esp','Dano de Espinhos',110,'soma',0,E(1),INF,'%',20000),
+    U(D,'roubo','Roubo de Vida',170,'soma',0,E(.02),.25,'%',40000),
+    U(D,'empC','Chance de Empurrar',150,'soma',.03,E(.04),.6,'%',32000),
+    U(D,'empF','Força do Empurrão',130,'mult',30,E(.5),INF,'u',50000),
+    U(D,'orbV','Velocidade do Orbe',120,'mult',1.2,E(.3),INF,'r',0,'orbQ'),
+    U(D,'orbQ','Quantidade de Orbes',225,'conta',1,1,8,'#',45000),
+    U(D,'chq','Onda de Choque',140,'soma',.5,E(.5),INF,'%',50000),
+    U(D,'chqF','Frequência da Onda de Choque',150,'tempo',10,E(.5),0,'s',0,'chq'),
     U(D,'minC','Chance de Mina Terrestre',175,'soma',0,E(.04),.5,'%'),
     U(D,'minD','Dano da Mina Terrestre',140,'mult',2,E(1),INF,'%'),
     U(D,'minR','Área da Mina Terrestre',130,'mult',50,E(.3),INF,'u'),
     U(D,'rev','Chance de Reviver',1000,'conta',0,1,3,'#'),
-    U(D,'muro','Muro de Escudo',150,'soma',.2,E(.5)/2,INF,'%','chassi',70,70000),
-    U(D,'muroV','Vida do Muro',140,'mult',1,E(1.5),INF,'x','chassi',80,85000),
-    U(D,'muroT','Tempo de Reconstrução do Muro',130,'tempo',25,E(.2),0,'s',null,0,0,'muro'),
+    U(D,'muro','Muro de Escudo',150,'soma',.2,E(.5)/2,INF,'%',70000),
+    U(D,'muroV','Vida do Muro',140,'mult',1,E(1.5),INF,'x',85000),
+    U(D,'muroT','Tempo de Reconstrução do Muro',130,'tempo',25,E(.2),0,'s',0,'muro'),
     U(D,'dAbs2','Defesa Absoluta adicional',625,'soma',0,1,500,'n'),
 
     // Economia: pedido do Diego (29/12/2026). Dinheiro, moedas e melhorias abrem o jogo;
@@ -102,35 +104,29 @@ const DADOS = (() => {
     U(M,'gAta','Melhoria de Ataque Gratuita',400,'soma',.05,E(.02)*5,.5,'%'),
     U(M,'gDef','Melhoria de Defesa Gratuita',400,'soma',.05,E(.02)*5,.5,'%'),
     U(M,'gEco','Melhoria de Economia Gratuita',400,'soma',.05,E(.02)*5,.5,'%'),
-    U(M,'recV','Valor de Recuperação',240,'mult',.1,E(.5),.6,'%','reciclagem',45,38000),
-    U(M,'recM','Recuperação Máxima',240,'soma',.2,E(.03),.6,'%','reciclagem',70,65000),
-    U(M,'recC','Chance de Pacote de Recup. por Onda',256,'soma',0,E(.03),.4,'%','rotas',80,80000),
-    U(M,'sAta','Salto de Nível de Ataque do Inimigo',280,'soma',0,E(.2)/2,.5,'%','logistica',60,90000),
-    U(M,'sVid','Salto de Nível de Vida do Inimigo',280,'soma',0,E(.2)/2,.5,'%','logistica',80,110000),
+    U(M,'recV','Valor de Recuperação',240,'mult',.1,E(.5),.6,'%',38000),
+    U(M,'recM','Recuperação Máxima',240,'soma',.2,E(.03),.6,'%',65000),
+    U(M,'recC','Chance de Pacote de Recup. por Onda',256,'soma',0,E(.03),.4,'%',80000),
+    U(M,'sAta','Salto de Nível de Ataque do Inimigo',280,'soma',0,E(.2)/2,.5,'%',250000),
+    U(M,'sVid','Salto de Nível de Vida do Inimigo',280,'soma',0,E(.2)/2,.5,'%',300000),
   ];
   const NIVEL_MAX = 10000;
 
-  // GDD 13.3 e 6.8. grau = grau que precisa estar desbloqueado.
-  const PESQUISAS = [
-    ['mira','Mira Preditiva','Inteligência'], ['sensores','Rede de Sensores','Inteligência'],
-    ['cripto','Criptoanálise','Inteligência',20], ['crono','Cronocompressão','Inteligência'],
-    ['cadencia','Cadência','Balística',2], ['penetracao','Penetração','Balística',3], ['municao','Munição Pesada','Balística'],
-    ['couraca','Couraça','Blindagem',2], ['chassi','Chassi Reforçado','Blindagem'], ['nano','Nanorreparo','Blindagem'], ['retaliacao','Retaliação','Blindagem'],
-    ['coleta','Coleta','Logística'], ['deposito','Depósito','Logística'], ['rotas','Rotas','Logística'], ['logistica','Logística','Logística',5],
-    ['reator','Reator','Energia',5], ['propulsao','Propulsão Temporal','Energia',10],
-    ['mineracao','Mineração','Economia'], ['reciclagem','Reciclagem','Economia'], ['otimizacao','Otimização de Recursos','Economia',30],
-  ].map(([id, nome, cat, grau = 1]) => ({ id, nome, cat, grau }));
-  // Ordem das categorias na aba Pesquisa
-  const CATEGORIAS = ['Economia', 'Logística', 'Balística', 'Blindagem', 'Energia', 'Inteligência'];
-  // AJUSTE: estas três pesquisas liberavam melhorias que agora já começam abertas. Passam a dar bônus direto.
-  const BONUS_PESQUISA = { mineracao: .005, coleta: .005, deposito: .005 };
-  const pct = n => (n * .5).toFixed(1).replace('.', ',') + '% (0,5% por nível)';
-  const EFEITO_PESQUISA = {
-    mineracao: n => `Créditos da partida +${pct(n)}`, coleta: n => `Suprimentos por abate +${pct(n)}`, deposito: n => `Suprimentos por onda +${pct(n)}`,
-    crono: n => `Tempo das pesquisas −${n * .5}%`, otimizacao: n => `Custo dos permanentes −${(n * .4).toFixed(1).replace('.', ',')}%`,
-    propulsao: n => `Velocidade máxima ${(1 + .09 * n).toFixed(1).replace('.', ',')}x`,
-  };
-  const PESQ = { niveis: 100, custoBase: 40, segBase: 30, segCurva: 1.12, slotsGratis: 2, slots: [400, 800, 1500, 2500] };
+  // Pesquisas gerais, sem item permanente. grau = grau que precisa estar aberto (GDD 6.8).
+  const GERAIS = [
+    { id: 'crono', nome: 'Cronocompressão', grau: 1, efeito: n => `Tempo das pesquisas −${dec(n * .5)}%` },
+    { id: 'propulsao', nome: 'Propulsão Temporal', grau: 10, efeito: n => `Velocidade máxima ${dec(1 + .09 * n)}x` },
+    { id: 'otimizacao', nome: 'Otimização de Recursos', grau: 30, efeito: n => `Custo dos permanentes −${dec(n * .4)}%` },
+  ];
+  const dec = x => x.toFixed(1).replace('.', ',');
+  const PESQ = {
+    niveis: 100,
+    ganho: .005,          // cada nível soma 0,5% do valor permanente do item
+    niveisPorUnidade: 50, // itens contados em unidades (alvos, orbes, reviver): +1 a cada 50 níveis
+    custoItem: .4, curvaItem: 1.10, // custo = 40% da base do item × 1,10^nível (AJUSTE)
+    custoBase: 40,        // pesquisas gerais, com a curva 1,18
+    creditosPorDiamante: 200, // preço de liberação em diamantes = créditos ÷ 200 (AJUSTE)
+    segBase: 30, segCurva: 1.12, slotsGratis: 2, slots: [400, 800, 1500, 2500] };
 
   const F = {
     custo: (u, nivel) => u.custo * Math.pow(ECON.curva, nivel + 1),
@@ -142,10 +138,18 @@ const DADOS = (() => {
     qtd: onda => 10 + Math.floor(onda / 100),
     pesos: onda => PESOS.find(p => onda <= p[0])[1],
     velMax: n => 1 + .09 * n,
-    custoPesq: n => PESQ.custoBase * Math.pow(ECON.curva, n + 1),
+    custoPesq: (u, n) => u ? u.custo * PESQ.custoItem * Math.pow(PESQ.curvaItem, n + 1) : PESQ.custoBase * Math.pow(ECON.curva, n + 1),
+    libDia: u => Math.ceil(u.lib / PESQ.creditosPorDiamante),
     segPesq: (n, crono) => PESQ.segBase * Math.pow(PESQ.segCurva, n) * (1 - .005 * crono),
     acelerar: seg => Math.max(1, Math.ceil(10 * Math.pow(seg / 3600, .85))),
     nivelMax: u => u.tipo === 'conta' ? u.cap - u.b : NIVEL_MAX,
+    // valor final do item: permanente + partida + pesquisa. A pesquisa rende sobre o valor permanente.
+    total(u, perm, part, pesq = 0) {
+      const v = F.valor(u, perm, part);
+      if (u.tipo === 'conta') return Math.min(u.cap, v + Math.floor(pesq / PESQ.niveisPorUnidade));
+      if (u.tipo === 'tempo') return v / (1 + PESQ.ganho * pesq);
+      return Math.min(u.cap, v + F.valor(u, perm, 0) * PESQ.ganho * pesq);
+    },
     valor(u, perm, part) {
       const N = perm * .5 + part;
       if (u.tipo === 'conta') return Math.min(u.cap, u.b + perm + part);
@@ -154,6 +158,6 @@ const DADOS = (() => {
       return Math.min(u.cap, u.b * (1 + u.g * N));
     },
   };
-  return { VERSAO, TORRE, ECON, INIMIGOS, TIPOS: Object.keys(INIMIGOS), UPGRADES, PESQUISAS, CATEGORIAS, BONUS_PESQUISA, EFEITO_PESQUISA, PESQ, F };
+  return { VERSAO, TORRE, ECON, INIMIGOS, TIPOS: Object.keys(INIMIGOS), UPGRADES, GERAIS, PESQ, F };
 })();
 if (typeof module !== 'undefined') module.exports = DADOS;

@@ -1,20 +1,31 @@
 {
-const { INIMIGOS, UPGRADES, PESQUISAS, CATEGORIAS, EFEITO_PESQUISA, PESQ, ECON, TORRE, F } = DADOS;
+const { INIMIGOS, UPGRADES, GERAIS, PESQ, ECON, TORRE, F } = DADOS;
 const $ = id => document.getElementById(id);
 const CHAVE = 'irontower.v1';
 const RAMOS = [['ataque', 'Ataque'], ['defesa', 'Defesa'], ['economia', 'Economia']];
+const GRUPOS = [...RAMOS, ['geral', 'Geral']];
 
 /* ---------- save ---------- */
-const novoSave = () => ({ v: 2, t: 0, cred: 0, dia: 0, frag: 0, perm: {}, lib: {}, pesq: {}, ativas: [], slots: PESQ.slotsGratis,
+const novoSave = () => ({ v: 3, t: 0, cred: 0, dia: 0, frag: 0, perm: {}, lib: {}, pesq: {}, ativas: [], slots: PESQ.slotsGratis,
   grau: 1, grauMax: 1, rec: {}, partidas: 0, vel: 1, som: true, teste: false, pend: null });
 let S = novoSave();
 try { const g = localStorage.getItem(CHAVE); if (g) S = Object.assign(S, { v: 1 }, JSON.parse(g)); } catch (e) {}
-// v2: a economia inicial ficou aberta e os saltos de nível foram para depois. Quem já pagou não perde nada.
+// Converte progresso de versões antigas. v2: a economia inicial ficou aberta e os saltos de nível foram para depois.
 function migrar(s) {
-  if (s.v >= 2) return s; s.v = 2;
-  for (const [id, c] of Object.entries({ bDin: 25000, dOnda: 18000, mElim: 35000, mOnda: 30000, gAta: 45000, gDef: 45000, gEco: 45000 })) if (s.lib[id]) { s.cred += c; delete s.lib[id]; }
-  for (const id of ['sAta', 'sVid']) if (s.perm[id]) s.lib[id] = true;
-  return s;
+  if (s.v < 2) {
+    for (const [id, c] of Object.entries({ bDin: 25000, dOnda: 18000, mElim: 35000, mOnda: 30000, gAta: 45000, gDef: 45000, gEco: 45000 })) if (s.lib[id]) { s.cred += c; delete s.lib[id]; }
+    for (const id of ['sAta', 'sVid']) if (s.perm[id]) s.lib[id] = true;
+  }
+  // v3: cada item passou a ter a própria pesquisa. Os níveis das antigas vão para os itens que elas abriam.
+  if (s.v < 3) {
+    const de = { mira: ['multiC', 'multiA'], sensores: ['ricC', 'ricA', 'ricR'], cripto: ['supC', 'supD', 'roubo'], cadencia: ['rajC', 'rajD'], penetracao: ['metro'], municao: ['qEsc', 'qArm'],
+      couraca: ['dFis', 'empC', 'empF'], chassi: ['dEne', 'muro', 'muroV', 'muroT'], nano: ['dAbs'], retaliacao: ['esp'], coleta: ['bDin'], deposito: ['dOnda'], rotas: ['recC'], logistica: ['sAta', 'sVid'],
+      reator: ['orbQ', 'orbV', 'chq', 'chqF'], mineracao: ['mElim', 'mOnda'], reciclagem: ['recV', 'recM'] };
+    for (const a of s.ativas) if (de[a.id]) s.cred += 40 * Math.pow(1.18, (s.pesq[a.id] || 0) + 1);   // devolve o nível em andamento
+    s.ativas = s.ativas.filter(a => !de[a.id]);
+    for (const k in de) { if (s.pesq[k]) for (const id of de[k]) s.pesq[id] = Math.max(s.pesq[id] || 0, s.pesq[k]); delete s.pesq[k]; }
+  }
+  s.v = 3; return s;
 }
 migrar(S);
 const tBoot = S.t;
@@ -70,9 +81,10 @@ addEventListener('pointerdown', () => { try { ac = ac || new AudioContext(); ac.
 
 /* ---------- regras do hub ---------- */
 const nivelP = id => S.pesq[id] || 0;
-const pesqDe = id => PESQUISAS.find(p => p.id === id);
+const geral = id => GERAIS.find(p => p.id === id), nomeDe = id => (MOTOR.PORID[id] || geral(id)).nome;
+const total = (u, pe, pa, pq = nivelP(u.id)) => F.total(u, pe, pa, pq);
 const desconto = () => (1 - .004 * nivelP('otimizacao')) * (1 - F.descontoGrau(S.grauMax));
-let ramo = { perm: 'ataque', bat: 'ataque' }, qtd = { perm: 1, bat: 1 }, aba = 'perm', cat = CATEGORIAS[0], B = null;
+let ramo = { perm: 'ataque', bat: 'ataque' }, qtd = { perm: 1, bat: 1 }, aba = 'perm', cat = 'ataque', B = null;
 function plano(modo, u) {              // quanto a compra leva e quanto custa
   const n0 = (modo === 'perm' ? S.perm : B.part)[u.id] || 0, caixa = modo === 'perm' ? S.cred : B.sup;
   const outro = u.tipo === 'conta' && modo === 'bat' ? S.perm[u.id] || 0 : 0;
@@ -87,11 +99,12 @@ function compra(modo, u) {
   else { let g = 0; for (let i = 0; i < p.qtd; i++) { const r = MOTOR.comprar(B, u); if (!r) break; if (r === 'gratis') g++; } if (g) aviso(g > 1 ? g + ' melhorias grátis!' : 'Melhoria grátis!'); }
   som('compra'); return true;
 }
-function libera(u) {
-  if (nivelP(u.req) < u.nivel || S.cred < u.lib) return false;
-  S.cred -= u.lib; S.lib[u.id] = true; salvar(true); som('compra'); aviso(u.nome + ' liberado'); return true;
+function libera(u, moeda) {              // abre o item no permanente e na pesquisa
+  const c = moeda === 'dia' ? F.libDia(u) : u.lib;
+  if (S[moeda] < c) { aviso(`Faltam ${num(c - S[moeda])} ${moeda === 'dia' ? 'diamantes' : 'créditos'}`); return false; }
+  S[moeda] -= c; S.lib[u.id] = true; salvar(true); som('compra'); aviso(u.nome + ' liberado'); return true;
 }
-const custoP = id => F.custoPesq(nivelP(id)), tempoP = id => F.segPesq(nivelP(id), nivelP('crono'));
+const custoP = id => F.custoPesq(MOTOR.PORID[id], nivelP(id)), tempoP = id => F.segPesq(nivelP(id), nivelP('crono'));
 function pesquisar(id, desde = Date.now()) {
   if (nivelP(id) >= PESQ.niveis || S.cred < custoP(id)) return false;
   S.cred -= custoP(id); S.ativas.push({ id, ini: desde, fim: desde + tempoP(id) * 1000 }); return true;
@@ -104,7 +117,7 @@ function tickPesquisa() {               // também cobre o tempo com o jogo fech
     S.ativas.splice(i, 1); S.pesq[a.id] = nivelP(a.id) + 1; ganhos[a.id] = (ganhos[a.id] || 0) + 1; mudou = true;
     if (!a.parar) pesquisar(a.id, a.fim);
   }
-  if (mudou) { for (const id in ganhos) aviso(`${pesqDe(id).nome}: nível ${nivelP(id)}` + (ganhos[id] > 1 ? ` (+${ganhos[id]})` : '')); salvar(); }
+  if (mudou) { for (const id in ganhos) aviso(`Pesquisa ${nomeDe(id)}: nível ${nivelP(id)}` + (ganhos[id] > 1 ? ` (+${ganhos[id]})` : '')); if (B) MOTOR.recalc(B); salvar(); }
   return mudou;
 }
 function resgatar() {
@@ -117,7 +130,7 @@ const CAD = '<svg width="13" height="14" viewBox="0 0 13 14" fill="currentColor"
 function linhas(modo) {
   const el = $(modo === 'perm' ? 'l-perm' : 'l-bat'), us = UPGRADES.filter(u => u.ramo === ramo[modo]);
   const ok = us.filter(u => MOTOR.liberado(S, u)), nao = us.filter(u => !MOTOR.liberado(S, u));
-  const inicio = u => u.ramo === 'economia' && !u.req, item = u => `<button class="up" data-up="${u.id}"><strong>${u.nome}</strong><small></small><em></em></button>`;
+  const inicio = u => u.ramo === 'economia' && !u.lib, item = u => `<button class="up" data-up="${u.id}"><strong>${u.nome}</strong><small></small><em></em></button>`;
   const pri = ok.filter(inicio), resto = ok.filter(u => !inicio(u));
   el.innerHTML = (pri.length ? '<p class="tit">Prioridades do início</p>' + pri.map(item).join('') + (resto.length ? '<p class="tit">Mais à frente</p>' : '') : '') + resto.map(item).join('')
     + (modo === 'perm' && nao.length ? `<p class="tit">Bloqueados</p>` + nao.map(trava).join('') : '');
@@ -127,39 +140,49 @@ function valores(modo) {
   const el = $(modo === 'perm' ? 'l-perm' : 'l-bat');
   for (const b of el.querySelectorAll('[data-up]')) {
     const u = MOTOR.PORID[b.dataset.up], p = plano(modo, u), pe = S.perm[u.id] || 0, pa = modo === 'bat' ? p.n0 : 0;
-    const v = val(u, F.valor(u, pe, pa)), d = val(u, modo === 'bat' ? F.valor(u, pe, pa + p.qtd) : F.valor(u, pe + p.qtd, 0));
+    const v = val(u, total(u, pe, pa)), d = val(u, modo === 'bat' ? total(u, pe, pa + p.qtd) : total(u, pe + p.qtd, 0));
     const t = `Nível ${nf.format(p.n0)} · ${v}` + (p.max || v === d ? '' : ` → ${d}`), c = p.max ? 'MÁX' : num(Math.ceil(p.tot)) + (p.qtd > 1 ? ` (+${p.qtd})` : '');
     if (b.children[1].textContent !== t) b.children[1].textContent = t;
     if (b.children[2].textContent !== c) b.children[2].textContent = c;
     b.classList.toggle('sem', !p.pode && !p.max);
   }
-  for (const b of el.querySelectorAll('[data-lib]')) b.classList.toggle('ok', nivelP(MOTOR.PORID[b.dataset.lib].req) >= MOTOR.PORID[b.dataset.lib].nivel && S.cred >= MOTOR.PORID[b.dataset.lib].lib);
+  precos();
 }
+const precos = () => { for (const b of document.querySelectorAll('[data-lib]')) { const u = MOTOR.PORID[b.dataset.lib]; b.classList.toggle('ok', b.dataset.moeda === 'dia' ? S.dia >= F.libDia(u) : S.cred >= u.lib); } };
 function trava(u) {
   if (u.pai) return `<div class="up trava"><strong>${CAD}${u.nome}</strong><small>Libera junto com ${MOTOR.PORID[u.pai].nome}</small></div>`;
-  const n = nivelP(u.req), p = pesqDe(u.req), pronto = n >= u.nivel;
-  return `<button class="up trava ${pronto && S.cred >= u.lib ? 'ok' : ''}" data-lib="${u.id}"><strong>${CAD}${u.nome}</strong><small>${pronto ? 'Pesquisa pronta. Toque para liberar' : `Pesquisa ${p.nome}: nível ${n} de ${u.nivel}` + (S.grauMax < p.grau ? ` (abre no grau ${p.grau})` : '')}</small><em>${num(u.lib)}</em><u><i style="width:${Math.min(100, n / u.nivel * 100)}%"></i></u></button>`;
+  const filhos = UPGRADES.filter(x => x.pai === u.id).map(x => x.nome);
+  return `<div class="up trava compra"><strong>${CAD}${u.nome}</strong><div><button data-lib="${u.id}" data-moeda="cred">${num(u.lib)} créditos</button><button data-lib="${u.id}" data-moeda="dia">${num(F.libDia(u))} diamantes</button></div>${filhos.length ? `<small>Abre também ${filhos.join(', ')}</small>` : ''}</div>`;
 }
 function desenhaDesb() {
-  const us = UPGRADES.filter(u => u.req && !S.lib[u.id]).sort((a, b) => Math.min(1, nivelP(b.req) / b.nivel) - Math.min(1, nivelP(a.req) / a.nivel) || (pesqDe(a.req).grau > S.grauMax) - (pesqDe(b.req).grau > S.grauMax) || a.nivel - b.nivel);
-  $('desb-info').textContent = us.length ? `Faltam ${us.length} melhorias. Suba a pesquisa até o nível pedido e pague a liberação em créditos. As mais próximas vêm primeiro.` : 'Todas as melhorias estão liberadas.';
-  $('l-desb').innerHTML = us.map(trava).join('');
+  const us = UPGRADES.filter(u => u.lib && !S.lib[u.id]).sort((a, b) => a.lib - b.lib);
+  $('desb-info').textContent = us.length ? `${us.length} itens para liberar, do mais barato ao mais caro. Pague em créditos ou em diamantes: o item abre nos permanentes, na partida e na pesquisa.` : 'Todos os itens estão liberados.';
+  $('l-desb').innerHTML = us.map(trava).join(''); precos();
+}
+function efeitoP(u) {                   // o que a pesquisa do item já dá e o que o próximo nível dá
+  const n = nivelP(u.id), pe = S.perm[u.id] || 0, max = n >= PESQ.niveis;
+  if (u.tipo === 'conta') return `+${Math.floor(n / PESQ.niveisPorUnidade)} · mais 1 a cada ${PESQ.niveisPorUnidade} níveis`;
+  if (!F.valor(u, pe, 0)) return 'Só rende depois do 1º nível permanente';
+  const p = x => nf1.format(x * PESQ.ganho * 100) + '%', fino = v => v >= 1e4 ? num(v) : u.f[0] === '%' ? nf2.format(v * 100) + '%' : 'nu'.includes(u.f) ? nf2.format(v) : val(u, v), a = fino(total(u, pe, 0, n)), b = fino(total(u, pe, 0, n + 1));
+  return `+${p(n)}` + (max ? '' : ` → +${p(n + 1)}`) + ` sobre o permanente · ${a}` + (max || a === b ? '' : ` → ${b}`);
 }
 function desenhaPesq() {
   const prox = PESQ.slots[S.slots - PESQ.slotsGratis];
   $('pesq-info').innerHTML = `${S.ativas.length} de ${S.slots} em andamento. Continuam com o jogo fechado, nível após nível, enquanto houver créditos.` + (prox ? `<button class="sec" id="b-slot" ${S.dia < prox ? 'disabled' : ''}>Mais uma vaga: ${num(prox)} diamantes</button>` : '');
-  const ativa = p => S.ativas.some(a => a.id === p.id);
-  $('cat-pesq').innerHTML = CATEGORIAS.map(c => { const k = PESQUISAS.filter(p => p.cat === c && ativa(p)).length; return `<button data-cat="${c}" aria-pressed="${c === cat}">${c}${k ? ` (${k})` : ''}</button>`; }).join('');
-  const item = p => {
-    const n = nivelP(p.id), a = S.ativas.find(x => x.id === p.id), ups = UPGRADES.filter(u => u.req === p.id && !S.lib[u.id]);
-    const ef = EFEITO_PESQUISA[p.id] ? EFEITO_PESQUISA[p.id](n) : ups.length ? 'Abre ' + ups.map(u => `${u.nome} (${u.nivel})`).join(', ') : 'Tudo liberado';
-    if (S.grauMax < p.grau) return `<div class="up trava"><strong>${CAD}${p.nome}</strong><small>Abre no grau ${p.grau}. ${ef}</small></div>`;
-    if (a) return `<button class="up" data-acel="${p.id}"><strong>${p.nome} · nível ${n}</strong><small>${ef}</small><em data-cus></em><u><i></i></u></button>`;
-    if (n >= PESQ.niveis) return `<div class="up"><strong>${p.nome}</strong><small>${ef}</small><em>MÁX</em></div>`;
-    return `<button class="up ${S.cred < custoP(p.id) || S.ativas.length >= S.slots ? 'sem' : ''}" data-pesq="${p.id}"><strong>${p.nome} · nível ${n}</strong><small>${ef}</small><em>${num(custoP(p.id))}<span>${dur(tempoP(p.id))}</span></em></button>`;
+  const grupo = id => MOTOR.PORID[id]?.ramo || 'geral';
+  $('cat-pesq').innerHTML = GRUPOS.map(([g, t]) => { const k = S.ativas.filter(a => grupo(a.id) === g).length; return `<button data-cat="${g}" aria-pressed="${g === cat}">${t}${k ? ` (${k})` : ''}</button>`; }).join('');
+  const item = (id, nome, ef) => {
+    const n = nivelP(id);
+    if (S.ativas.some(x => x.id === id)) return `<button class="up" data-acel="${id}"><strong>${nome} · nível ${n}</strong><small>${ef}</small><em></em><u><i></i></u></button>`;
+    if (n >= PESQ.niveis) return `<div class="up"><strong>${nome}</strong><small>${ef}</small><em>MÁX</em></div>`;
+    return `<button class="up ${S.cred < custoP(id) || S.ativas.length >= S.slots ? 'sem' : ''}" data-pesq="${id}"><strong>${nome} · nível ${n}</strong><small>${ef}</small><em>${num(Math.ceil(custoP(id)))}<span>${dur(tempoP(id))}</span></em></button>`;
   };
-  $('l-pesq').innerHTML = PESQUISAS.filter(p => p.cat === cat).sort((a, b) => (S.grauMax < a.grau) - (S.grauMax < b.grau) || a.grau - b.grau).map(item).join('');
-  relogio();
+  if (cat === 'geral') $('l-pesq').innerHTML = GERAIS.map(p => S.grauMax < p.grau ? `<div class="up trava"><strong>${CAD}${p.nome}</strong><small>Abre no grau ${p.grau}. ${p.efeito(0)}</small></div>` : item(p.id, p.nome, p.efeito(nivelP(p.id)))).join('');
+  else {
+    const us = UPGRADES.filter(u => u.ramo === cat), nao = us.filter(u => !MOTOR.liberado(S, u));
+    $('l-pesq').innerHTML = us.filter(u => MOTOR.liberado(S, u)).map(u => item(u.id, u.nome, efeitoP(u))).join('') + (nao.length ? '<p class="tit">Bloqueados até liberar o item</p>' + nao.map(trava).join('') : '');
+  }
+  precos(); relogio();
 }
 function relogio() {
   for (const b of $('l-pesq').querySelectorAll('[data-acel]')) {
@@ -195,9 +218,7 @@ document.addEventListener('click', e => {
   if (d.aba) { aba = d.aba; desenhaAba(); }
   else if (d.cat) { cat = d.cat; desenhaPesq(); $('cat-pesq').querySelector('[aria-pressed=true]').focus(); }
   else if (d.up) { const m = B ? 'bat' : 'perm'; if (compra(m, MOTOR.PORID[d.up])) { b.classList.remove('pulo'); void b.offsetWidth; b.classList.add('pulo'); valores(m); moedas(); } }
-  else if (d.lib) {
-    const u = MOTOR.PORID[d.lib];
-    if (libera(u)) tudo(); else if (nivelP(u.req) < u.nivel) { aba = 'pesq'; cat = pesqDe(u.req).cat; desenhaAba(); $('l-pesq').querySelector(`[data-pesq="${u.req}"],[data-acel="${u.req}"]`)?.focus(); } else aviso(`Faltam ${num(u.lib - S.cred)} créditos`);
+  else if (d.lib) { if (libera(MOTOR.PORID[d.lib], d.moeda)) tudo();
   } else if (d.pesq) {
     if (S.ativas.length >= S.slots) aviso('Todas as vagas de pesquisa estão ocupadas'); else if (pesquisar(d.pesq)) { som('compra'); salvar(true); moedas(); desenhaPesq(); } else aviso('Créditos insuficientes');
   } else if (d.acel) {
