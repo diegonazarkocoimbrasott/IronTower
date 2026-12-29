@@ -1,0 +1,109 @@
+:root{--bg:#2a1b16;--pan:#3a2720;--pan2:#4a332a;--lin:#6a4a3c;--ink:#fbeedd;--fraco:#d2b8a4;--ac:#ff9a35;--sup:#f9b23c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+h1,h2,b,.pri,.seg button,#abas button{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700}
+h1,h2,p,dl,dd{margin:0}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border-radius:8px;touch-action:manipulation}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #ffe9a8;outline-offset:2px}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:default}
+.pri{background:var(--ac);color:#2a1208;font-size:22px;padding:10px 24px;box-shadow:inset 0 -4px 0 #c9641a}
+.sec{background:var(--pan2);padding:8px 14px}
+#topo{display:flex;align-items:center;gap:8px 24px;padding:8px 16px;background:#1f130f;flex-wrap:wrap}
+h1{font-size:28px;line-height:1.05}
+#moedas{display:flex;gap:20px;flex:1}
+#moedas dt{font-size:13px;color:var(--c)}
+#moedas dd{font-weight:600;font-size:17px;line-height:1.1;font-variant-numeric:tabular-nums}
+#hub{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-rows:minmax(0,1fr) auto;min-height:0}
+#cena{position:relative;background:#5a382b;overflow:hidden;min-height:340px}
+#palco-hub{position:absolute;inset:0}
+#palco-hub img{position:absolute;transform:translate(-50%,-50%);height:auto}
+#partida{position:absolute;inset:auto 0 0;padding:44px 16px 20px;display:grid;gap:8px;justify-items:center;text-align:center;background:linear-gradient(transparent,#2a1b16 45%)}
+#grau{display:flex;gap:12px;align-items:center}
+#grau button{width:48px;font-size:22px;padding:0}
+#grau div{width:236px;display:grid}
+#grau b{font-size:26px;line-height:1.1}
+#grau span,#g-req{font-size:14px;color:var(--fraco)}
+#g-req:empty{display:none}
+#b-iniciar{min-width:260px}
+#paineis{display:flex;flex-direction:column;min-height:0;padding:12px 16px 0}
+#abas{display:flex;gap:4px;border-bottom:2px solid var(--lin)}
+#abas button{background:none;font-size:18px;padding:6px 12px;border-radius:8px 8px 0 0;color:var(--fraco)}
+#abas [aria-selected=true]{background:var(--lin);color:var(--ink)}
+.aba{display:flex;flex-direction:column;min-height:0;flex:1}
+.dica{padding:10px 0 2px;font-size:15px;color:var(--fraco)}
+.dica button{margin-left:8px;color:var(--ink)}
+.barra{display:flex;gap:8px;justify-content:space-between;padding:10px 0 8px;flex-wrap:wrap}
+.seg{display:flex;background:#1f130f;border-radius:8px}
+.seg button{background:none;padding:4px 12px;font-size:17px;color:var(--fraco)}
+.seg [aria-pressed=true]{background:var(--pan2);color:var(--ink)}
+.lista{overflow-y:auto;flex:1;display:grid;gap:5px;align-content:start;grid-auto-rows:max-content;padding-bottom:16px;overscroll-behavior:contain}
+.up{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;width:100%;text-align:left;padding:7px 12px;background:var(--pan);align-items:center}
+.up:hover:not(:disabled){background:var(--pan2)}
+.up strong{font-weight:600;line-height:1.2}
+.up small{grid-column:1;font-size:14px;color:var(--fraco)}
+.up em{grid-area:1/2/3/3;font-style:normal;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;color:var(--moeda)}
+.up em span{display:block;font-weight:400;font-size:13px;color:var(--fraco)}
+.up.sem{opacity:.68}
+.up.trava{background:#30201a;color:var(--fraco)}
+.up.trava.ok{color:var(--ink);background:var(--pan2)}
+.up u{grid-column:1/-1;height:5px;margin-top:5px;border-radius:3px;background:#1f130f;overflow:hidden;text-decoration:none}
+.up u i{display:block;height:100%;background:var(--ac)}
+.up.pulo{animation:pulo .18s}
+@keyframes pulo{50%{background:#7a5038}}
+#l-perm,#l-pesq{--moeda:#5cc8fa}#l-desb{--moeda:#5cc8fa}#l-bat{--moeda:var(--sup)}
+.tit{font-size:15px;color:var(--fraco);padding-top:10px}
+footer{grid-column:1/-1;padding:7px 16px;font-size:13px;color:var(--fraco);background:#1f130f}
+#batalha{flex:1;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);min-height:0}
+body.lutando{overflow:hidden}
+body.lutando #topo{display:none}
+#campo{position:relative;overflow:hidden;background:#5a382b}
+#tela{position:absolute;inset:0;width:100%;height:100%}
+#hud{position:absolute;inset:0 0 auto;padding:10px 12px 14px;background:linear-gradient(#1f130fe0,#1f130fa0 70%,transparent);display:grid;gap:5px}
+#h-linha{display:flex;gap:14px;align-items:baseline}
+#h-onda{font-size:26px;line-height:1}
+#h-grau{color:var(--fraco);font-size:15px}
+#h-sup{margin-left:auto;color:var(--sup);font-weight:600;font-size:17px;font-variant-numeric:tabular-nums}
+#h-vida{position:relative;height:20px;border-radius:5px;background:#1f130f;overflow:hidden;text-align:center;font-size:14px;font-weight:600;line-height:20px}
+#h-vida i,#h-tempo i{position:absolute;inset:0;transform-origin:0 0;background:#c8452f}
+#h-vida span{position:relative}
+#h-tempo{position:relative;height:4px;background:#1f130f;border-radius:2px;overflow:hidden}
+#h-tempo i{background:var(--ac)}
+#ctrl{position:absolute;inset:auto 0 10px;display:flex;gap:6px;justify-content:center;align-items:center}
+#ctrl b{width:44px;text-align:center;font-size:20px;text-shadow:0 1px 4px #000}
+#v-menos,#v-mais{width:44px;padding:0}
+#prox{position:absolute;top:84px;left:12px;font-size:14px;background:#1f130fd9;border-radius:8px}
+#prox summary{padding:10px 12px;min-height:44px;cursor:pointer}
+#prox div{padding:0 12px 10px;display:grid;gap:3px}
+#prox span{display:flex;gap:8px;align-items:center}
+#prox img{width:24px;height:24px}
+#prox b{margin-left:auto;padding-left:10px}
+#loja{display:flex;flex-direction:column;min-height:0;padding:0 12px}
+dialog{border:0;border-radius:14px;background:var(--pan);color:var(--ink);padding:22px;width:min(420px,calc(100vw - 32px));box-shadow:0 20px 60px #000a}
+dialog[open]{display:grid;gap:12px}
+dialog::backdrop{background:#120a07b8}
+dialog h2{font-size:32px;line-height:1.05}
+dialog p{color:var(--fraco);font-size:15px}
+dialog label{display:flex;gap:10px;align-items:center;min-height:44px}
+dialog input{width:22px;height:22px;accent-color:var(--ac)}
+#r-dados div{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--lin)}
+#r-dados dd{font-weight:600}
+#teste{display:grid;gap:6px}
+#avisos{position:fixed;top:64px;left:50%;transform:translateX(-50%);display:grid;gap:6px;z-index:9;pointer-events:none;width:min(420px,calc(100vw - 32px))}
+#avisos p{background:#fbeedd;color:#2a1208;border-radius:8px;padding:10px 14px;font-weight:600;text-align:center}
+body.lutando #avisos{top:84px;left:auto;right:10px;transform:none;width:200px}
+body.lutando #avisos p{padding:7px 10px;font-size:14px}
+@media(min-width:801px){body{overflow:hidden}}
+@media(max-width:800px){
+ #topo{gap:4px 16px}#moedas{order:3;flex-basis:100%;justify-content:space-between}h1{flex:1}
+ #hub{display:block}#cena{height:min(56vh,430px)}
+ #paineis{min-height:60vh}.lista{overflow:visible}
+ #batalha{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.1fr) minmax(0,1fr)}
+ #loja .lista{overflow-y:auto}.up{font-size:15px}
+ #abas button{padding:6px 9px;font-size:17px}.seg button{padding:4px 10px;font-size:16px}
+ .barra{flex-wrap:nowrap;gap:6px}
+}
+@media(max-width:400px){.seg button{padding:4px 7px;font-size:15px}.barra{gap:4px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}

@@ -1,2 +1,37 @@
 # IronTower
+
 Game Tower long life build
+
+Protótipo jogável do Iron Tower (GDD v5.1, Fase 1). Roda no navegador, sem instalar nada além do Node para os testes.
+
+## Rodar
+
+    python3 -m http.server 8000
+
+Abra http://localhost:8000. Testes: `node --test testes/*.test.js`
+
+## Onde mexer
+
+| Quero mudar | Arquivo |
+| --- | --- |
+| Figuras (12 inimigos, torre, canhão, arena) | `arte/*.svg`: troque o arquivo e mantenha o nome |
+| Números: vida, dano, custos, ganhos, pesquisas | `dados.js` |
+| Regras da batalha | `motor.js` |
+| Telas, som, save | `jogo.js`, `index.html`, `estilo.css` |
+
+O save fica no navegador. Na versão publicada no Claude, também fica na conta de quem joga.
+
+## O que já tem
+
+Ondas infinitas, 12 inimigos, chefes, 50 parâmetros com nível permanente e de partida, 50 graus, pesquisas que avançam com o jogo fechado, liberação de melhorias e três moedas no topo.
+
+Ainda não tem: cartas, módulos, relíquias, armas definitivas, cosméticos, missões, anúncios, compras e login próprio.
+
+## Escolhas onde o GDD não fecha
+
+- **Ganho por nível.** A tabela 8.1 dá +1,5% de Dano por nível; a fórmula da seção 8 dá +15%. O jogo usa a fórmula, e os outros ganhos percentuais sobem na mesma proporção (`ESCALA_GANHO`), com algumas reduções.
+- **10.000 níveis.** Com custo de 1,18^nível, o nível 100 de Dano custa cerca de 1,5 bilhão e o 10.000 passa de 10^719. Na prática ninguém passa de pouco mais de cem níveis.
+- **Créditos por partida.** Com `basePartida` fixa, encerrar partidas na onda 1 renderia mais por minuto. Aqui ela é 20 × onda.
+- **Pesos de inimigos (5.1).** As faixas 51–100, 701–1.000 e 1.001+ somam 92%, 98% e 94%. O jogo normaliza.
+- **Sem valor no GDD:** atributos iniciais da torre, suprimentos por abate e por onda, e custo das pesquisas. Estão em `dados.js`, marcados como AJUSTE quando aplicável.
+- **Inimigo na torre.** Paga suprimentos no primeiro golpe e continua batendo até morrer, para os espinhos terem função.

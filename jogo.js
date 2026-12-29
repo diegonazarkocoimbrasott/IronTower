@@ -1,0 +1,317 @@
+{
+const { INIMIGOS, UPGRADES, PESQUISAS, EFEITO_PESQUISA, PESQ, ECON, TORRE, F } = DADOS;
+const $ = id => document.getElementById(id);
+const CHAVE = 'irontower.v1';
+const RAMOS = [['ataque', 'Ataque'], ['defesa', 'Defesa'], ['economia', 'Economia']];
+
+/* ---------- save ---------- */
+const novoSave = () => ({ v: 1, t: 0, cred: 0, dia: 0, frag: 0, perm: {}, lib: {}, pesq: {}, ativas: [], slots: PESQ.slotsGratis,
+  grau: 1, grauMax: 1, rec: {}, partidas: 0, vel: 1, som: true, teste: false, pend: null });
+let S = novoSave();
+try { S = Object.assign(S, JSON.parse(localStorage.getItem(CHAVE) || '{}')); } catch (e) {}
+const tBoot = S.t;
+let docNuvem = null, escrevendo = false, sujo = false, ultimaNuvem = 0;
+function salvar(ja) {
+  S.t = Date.now(); sujo = true;
+  try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {}
+  if (ja) ultimaNuvem = 0;
+  nuvem();
+}
+async function nuvem() {
+  if (!docNuvem || !sujo || escrevendo || Date.now() - ultimaNuvem < 15000) return;
+  escrevendo = true; sujo = false; ultimaNuvem = Date.now();
+  try { await docNuvem.set({ save: JSON.stringify(S), t: S.t }); $('salvo').textContent = 'Progresso salvo na sua conta.'; }
+  catch (e) { sujo = true; $('salvo').textContent = 'Sem conexão com a conta: progresso salvo só neste aparelho.'; }
+  escrevendo = false;
+}
+async function ligarNuvem() {
+  $('salvo').textContent = 'Progresso salvo neste aparelho.';
+  if (!window.claude?.use) return;
+  try {
+    const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+    if (!db || !user) return;
+    const doc = db.doc('data/users/' + await user.id() + '/save');
+    for (let i = 0; i < 5; i++) {
+      const s = await doc.get();
+      if (s.metadata?.fromCache) { await new Promise(r => setTimeout(r, 3000)); continue; }   // só confia na resposta do servidor
+      const d = s.exists ? s.data() : null;
+      if (d && d.t > tBoot) { const n = JSON.parse(d.save); for (const k in S) delete S[k]; Object.assign(S, novoSave(), n); resgatar(); tudo(); }
+      docNuvem = doc; $('salvo').textContent = 'Progresso salvo na sua conta.'; salvar(true); return;
+    }
+  } catch (e) {}
+}
+
+/* ---------- formatos ---------- */
+const nf = new Intl.NumberFormat('pt-BR'), nf1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }), nf2 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+const num = x => x >= 1e6 ? x.toExponential(2).replace('.', ',').replace('e+', 'e') : nf.format(Math.floor(x));
+const curto = x => x >= 1e6 ? num(x) : x >= 1e4 ? nf1.format(x / 1e3) + 'k' : nf.format(Math.ceil(x));
+const val = (u, v) => ({ n: () => v < 100 ? nf1.format(v) : num(v), '%': () => nf1.format(v * 100) + '%', '%s': () => nf2.format(v * 100) + '% HP/s', x: () => nf2.format(v) + 'x',
+  '/s': () => nf2.format(v) + '/s', s: () => nf1.format(v) + ' s', u: () => nf.format(Math.round(v)), r: () => nf2.format(v), '#': () => nf.format(v) })[u.f]();
+const dur = s => s < 60 ? Math.ceil(s) + ' s' : s < 3600 ? Math.floor(s / 60) + ' min ' + Math.floor(s % 60) + ' s' : s < 86400 ? nf1.format(s / 3600) + ' h' : nf1.format(s / 86400) + ' dias';
+function aviso(t) { if ($('avisos').lastChild?.textContent === t) return; const p = document.createElement('p'); p.textContent = t; $('avisos').append(p); while ($('avisos').children.length > 3) $('avisos').firstChild.remove(); setTimeout(() => p.remove(), 3600); }
+
+/* ---------- som ---------- */
+let ac = null; const ultSom = {};
+function som(k) {
+  if (!S.som || !ac) return; const t = ac.currentTime, c = { tiro: [420, 180, .05, .025, 'square', .07], morte: [180, 60, .12, .05, 'triangle', .06], dano: [90, 45, .16, .1, 'sawtooth', .15], compra: [520, 880, .09, .06, 'triangle', .03], fim: [300, 70, .7, .12, 'sawtooth', 1] }[k];
+  if (t - (ultSom[k] ?? -9) < c[5]) return; ultSom[k] = t;
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = c[4]; o.frequency.setValueAtTime(c[0], t); o.frequency.exponentialRampToValueAtTime(c[1], t + c[2]);
+  g.gain.setValueAtTime(c[3], t); g.gain.exponentialRampToValueAtTime(.0001, t + c[2]); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + c[2]);
+}
+addEventListener('pointerdown', () => { try { ac = ac || new AudioContext(); ac.resume().catch(() => {}); } catch (e) {} });
+
+/* ---------- regras do hub ---------- */
+const nivelP = id => S.pesq[id] || 0;
+const pesqDe = id => PESQUISAS.find(p => p.id === id);
+const desconto = () => (1 - .004 * nivelP('otimizacao')) * (1 - F.descontoGrau(S.grauMax));
+let ramo = { perm: 'ataque', bat: 'ataque' }, qtd = { perm: 1, bat: 1 }, aba = 'perm', B = null;
+function plano(modo, u) {              // quanto a compra leva e quanto custa
+  const n0 = (modo === 'perm' ? S.perm : B.part)[u.id] || 0, caixa = modo === 'perm' ? S.cred : B.sup;
+  const outro = u.tipo === 'conta' && modo === 'bat' ? S.perm[u.id] || 0 : 0;
+  const teto = F.nivelMax(u) - outro, k = modo === 'perm' ? desconto() : 1, quer = qtd[modo];
+  let n = n0, tot = 0;
+  while (n < teto && n - n0 < (quer || 500)) { const c = F.custo(u, n) * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
+  return { n0, qtd: n - n0, tot, max: n0 >= teto, pode: n > n0 && tot <= caixa };
+}
+function compra(modo, u) {
+  const p = plano(modo, u); if (!p.pode) return false;
+  if (modo === 'perm') { S.cred -= p.tot; S.perm[u.id] = p.n0 + p.qtd; salvar(); }
+  else { let g = 0; for (let i = 0; i < p.qtd; i++) { const r = MOTOR.comprar(B, u); if (!r) break; if (r === 'gratis') g++; } if (g) aviso(g > 1 ? g + ' melhorias grátis!' : 'Melhoria grátis!'); }
+  som('compra'); return true;
+}
+function libera(u) {
+  if (nivelP(u.req) < u.nivel || S.cred < u.lib) return false;
+  S.cred -= u.lib; S.lib[u.id] = true; salvar(true); som('compra'); aviso(u.nome + ' liberado'); return true;
+}
+const custoP = id => F.custoPesq(nivelP(id)), tempoP = id => F.segPesq(nivelP(id), nivelP('crono'));
+function pesquisar(id, desde = Date.now()) {
+  if (nivelP(id) >= PESQ.niveis || S.cred < custoP(id)) return false;
+  S.cred -= custoP(id); S.ativas.push({ id, ini: desde, fim: desde + tempoP(id) * 1000 }); return true;
+}
+function tickPesquisa() {               // também cobre o tempo com o jogo fechado (GDD 16)
+  const ganhos = {}; let i = 0, mudou = false;
+  while (i < S.ativas.length) {
+    const a = S.ativas[i];
+    if (a.fim > Date.now()) { i++; continue; }
+    S.ativas.splice(i, 1); S.pesq[a.id] = nivelP(a.id) + 1; ganhos[a.id] = (ganhos[a.id] || 0) + 1; mudou = true;
+    if (!a.parar) pesquisar(a.id, a.fim);
+  }
+  if (mudou) { for (const id in ganhos) aviso(`${pesqDe(id).nome}: nível ${nivelP(id)}` + (ganhos[id] > 1 ? ` (+${ganhos[id]})` : '')); salvar(); }
+  return mudou;
+}
+function resgatar() {
+  if (!S.pend) return; const p = S.pend; S.pend = null; S.cred += p.cred; S.rec[p.grau] = Math.max(S.rec[p.grau] || 0, p.onda);
+  if (p.cred) aviso(`Partida anterior encerrada na onda ${p.onda}: +${num(p.cred)} créditos`); salvar();
+}
+
+/* ---------- listas ---------- */
+const CAD = '<svg width="13" height="14" viewBox="0 0 13 14" fill="currentColor" aria-hidden="true"><path d="M1 6h1.500V4.500a4 4 0 0 1 8 0V6H12v8H1ZM4.500 6h4V4.500a2 2 0 0 0-4 0Z"/></svg> ';
+function linhas(modo) {
+  const el = $(modo === 'perm' ? 'l-perm' : 'l-bat'), us = UPGRADES.filter(u => u.ramo === ramo[modo]);
+  const ok = us.filter(u => MOTOR.liberado(S, u)), nao = us.filter(u => !MOTOR.liberado(S, u));
+  el.innerHTML = ok.map(u => `<button class="up" data-up="${u.id}"><strong>${u.nome}</strong><small></small><em></em></button>`).join('')
+    + (modo === 'perm' && nao.length ? `<p class="tit">Bloqueados</p>` + nao.map(trava).join('') : '');
+  el.scrollTop = 0; valores(modo);
+}
+function valores(modo) {
+  const el = $(modo === 'perm' ? 'l-perm' : 'l-bat');
+  for (const b of el.querySelectorAll('[data-up]')) {
+    const u = MOTOR.PORID[b.dataset.up], p = plano(modo, u), pe = S.perm[u.id] || 0, pa = modo === 'bat' ? p.n0 : 0;
+    const v = val(u, F.valor(u, pe, pa)), d = val(u, modo === 'bat' ? F.valor(u, pe, pa + p.qtd) : F.valor(u, pe + p.qtd, 0));
+    const t = `Nível ${nf.format(p.n0)} · ${v}` + (p.max || v === d ? '' : ` → ${d}`), c = p.max ? 'MÁX' : num(Math.ceil(p.tot)) + (p.qtd > 1 ? ` (+${p.qtd})` : '');
+    if (b.children[1].textContent !== t) b.children[1].textContent = t;
+    if (b.children[2].textContent !== c) b.children[2].textContent = c;
+    b.classList.toggle('sem', !p.pode && !p.max);
+  }
+  for (const b of el.querySelectorAll('[data-lib]')) b.classList.toggle('ok', nivelP(MOTOR.PORID[b.dataset.lib].req) >= MOTOR.PORID[b.dataset.lib].nivel && S.cred >= MOTOR.PORID[b.dataset.lib].lib);
+}
+function trava(u) {
+  if (u.pai) return `<div class="up trava"><strong>${CAD}${u.nome}</strong><small>Libera junto com ${MOTOR.PORID[u.pai].nome}</small></div>`;
+  const n = nivelP(u.req), p = pesqDe(u.req), pronto = n >= u.nivel;
+  return `<button class="up trava ${pronto && S.cred >= u.lib ? 'ok' : ''}" data-lib="${u.id}"><strong>${CAD}${u.nome}</strong><small>${pronto ? 'Pesquisa pronta. Toque para liberar' : `Pesquisa ${p.nome}: nível ${n} de ${u.nivel}` + (S.grauMax < p.grau ? ` (abre no grau ${p.grau})` : '')}</small><em>${num(u.lib)}</em><u><i style="width:${Math.min(100, n / u.nivel * 100)}%"></i></u></button>`;
+}
+function desenhaDesb() {
+  const us = UPGRADES.filter(u => u.req && !S.lib[u.id]).sort((a, b) => Math.min(1, nivelP(b.req) / b.nivel) - Math.min(1, nivelP(a.req) / a.nivel) || (pesqDe(a.req).grau > S.grauMax) - (pesqDe(b.req).grau > S.grauMax) || a.nivel - b.nivel);
+  $('desb-info').textContent = us.length ? `Faltam ${us.length} melhorias. Suba a pesquisa até o nível pedido e pague a liberação em créditos. As mais próximas vêm primeiro.` : 'Todas as melhorias estão liberadas.';
+  $('l-desb').innerHTML = us.map(trava).join('');
+}
+function desenhaPesq() {
+  const prox = PESQ.slots[S.slots - PESQ.slotsGratis];
+  $('pesq-info').innerHTML = `${S.ativas.length} de ${S.slots} em andamento. Continuam com o jogo fechado, nível após nível, enquanto houver créditos.` + (prox ? `<button class="sec" id="b-slot" ${S.dia < prox ? 'disabled' : ''}>Mais uma vaga: ${num(prox)} diamantes</button>` : '');
+  const ord = p => S.ativas.some(a => a.id === p.id) ? 0 : S.grauMax < p.grau ? 2 : 1;
+  $('l-pesq').innerHTML = [...PESQUISAS].sort((a, b) => ord(a) - ord(b) || a.grau - b.grau).map(p => {
+    const n = nivelP(p.id), a = S.ativas.find(x => x.id === p.id), ups = UPGRADES.filter(u => u.req === p.id && !S.lib[u.id]);
+    const ef = EFEITO_PESQUISA[p.id] ? EFEITO_PESQUISA[p.id](n) : ups.length ? 'Abre ' + ups.map(u => `${u.nome} (${u.nivel})`).join(', ') : 'Tudo liberado';
+    if (S.grauMax < p.grau) return `<div class="up trava"><strong>${CAD}${p.nome}</strong><small>Abre no grau ${p.grau}. ${ef}</small></div>`;
+    if (a) return `<button class="up" data-acel="${p.id}"><strong>${p.nome} · nível ${n}</strong><small>${ef}</small><em data-cus></em><u><i></i></u></button>`;
+    if (n >= PESQ.niveis) return `<div class="up"><strong>${p.nome}</strong><small>${ef}</small><em>MÁX</em></div>`;
+    return `<button class="up ${S.cred < custoP(p.id) || S.ativas.length >= S.slots ? 'sem' : ''}" data-pesq="${p.id}"><strong>${p.nome} · nível ${n}</strong><small>${ef}</small><em>${num(custoP(p.id))}<span>${dur(tempoP(p.id))}</span></em></button>`;
+  }).join('');
+  relogio();
+}
+function relogio() {
+  for (const b of $('l-pesq').querySelectorAll('[data-acel]')) {
+    const a = S.ativas.find(x => x.id === b.dataset.acel); if (!a) continue; const r = Math.max(0, (a.fim - Date.now()) / 1000);
+    b.querySelector('i').style.width = Math.min(100, 100 * (Date.now() - a.ini) / (a.fim - a.ini)) + '%';
+    b.querySelector('em').innerHTML = `${dur(r)}<span>concluir: ${num(F.acelerar(r))} diamantes</span>`;
+  }
+}
+function moedas() { $('m-cred').textContent = num(S.cred); $('m-dia').textContent = num(S.dia); $('m-frag').textContent = num(S.frag); }
+function desenhaGrau() {
+  const g = S.grau, livre = g <= S.grauMax;
+  $('g-nome').textContent = 'Grau ' + g; $('g-info').textContent = `Créditos ${nf2.format(F.creditoGrau(g))}x · recorde: ${S.rec[g] ? 'onda ' + S.rec[g] : 'nenhum'}`;
+  $('g-req').textContent = livre ? (g === S.grauMax && g < 50 ? `Onda ${ECON.ondaDesbloqueio} abre o grau ${g + 1} e dá ${ECON.diamantesPorGrau} diamantes` : `Inimigos: ataque ${nf2.format(F.ataqueGrau(g))}x, vida ${nf2.format(F.vidaGrau(g))}x`) : `Bloqueado: alcance a onda ${ECON.ondaDesbloqueio} no grau ${g - 1}`;
+  $('b-iniciar').disabled = !livre; $('g-menos').disabled = g <= 1; $('g-mais').disabled = g >= Math.min(50, S.grauMax + 1);
+}
+function seg(id, ops, atual, fn) {
+  $(id).innerHTML = ops.map(([v, t]) => `<button data-v="${v}" aria-pressed="${v == atual()}">${t}</button>`).join('');
+  $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; fn(b.dataset.v); for (const x of $(id).children) x.setAttribute('aria-pressed', x === b); };
+}
+function desenhaAba() {
+  for (const b of $('abas').children) b.setAttribute('aria-selected', b.dataset.aba === aba);
+  for (const k of ['perm', 'pesq', 'desb']) $('a-' + k).hidden = k !== aba;
+  ({ perm: () => linhas('perm'), pesq: desenhaPesq, desb: desenhaDesb })[aba]();
+}
+function tudo() { moedas(); desenhaGrau(); desenhaAba(); }
+for (const m of ['perm', 'bat']) {
+  const s = m === 'perm' ? 'hub' : 'bat';
+  seg('ramo-' + s, RAMOS, () => ramo[m], v => { ramo[m] = v; linhas(m); });
+  seg('qtd-' + s, [[1, '1x'], [10, '10x'], [0, 'Máx']], () => qtd[m], v => { qtd[m] = +v; valores(m); });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-aba],[data-up],[data-lib],[data-pesq],[data-acel],#b-slot'); if (!b) return; const d = b.dataset;
+  if (d.aba) { aba = d.aba; desenhaAba(); }
+  else if (d.up) { const m = B ? 'bat' : 'perm'; if (compra(m, MOTOR.PORID[d.up])) { b.classList.remove('pulo'); void b.offsetWidth; b.classList.add('pulo'); valores(m); moedas(); } }
+  else if (d.lib) {
+    const u = MOTOR.PORID[d.lib];
+    if (libera(u)) tudo(); else if (nivelP(u.req) < u.nivel) { aba = 'pesq'; desenhaAba(); $('l-pesq').querySelector(`[data-pesq="${u.req}"],[data-acel="${u.req}"]`)?.focus(); } else aviso(`Faltam ${num(u.lib - S.cred)} créditos`);
+  } else if (d.pesq) {
+    if (S.ativas.length >= S.slots) aviso('Todas as vagas de pesquisa estão ocupadas'); else if (pesquisar(d.pesq)) { som('compra'); salvar(true); moedas(); desenhaPesq(); } else aviso('Créditos insuficientes');
+  } else if (d.acel) {
+    const a = S.ativas.find(x => x.id === d.acel); if (!a) return; const c = F.acelerar(Math.max(0, a.fim - Date.now()) / 1000);
+    if (S.dia < c) aviso('Diamantes insuficientes'); else { S.dia -= c; a.fim = Date.now(); tickPesquisa(); moedas(); desenhaPesq(); }
+  } else if (b.id === 'b-slot') { const c = PESQ.slots[S.slots - PESQ.slotsGratis]; if (S.dia >= c) { S.dia -= c; S.slots++; salvar(true); moedas(); desenhaPesq(); } }
+});
+$('g-menos').onclick = () => { S.grau--; salvar(); desenhaGrau(); };
+$('g-mais').onclick = () => { S.grau++; salvar(); desenhaGrau(); };
+$('palco-hub').innerHTML = [['arena', 50, 47, 1300], ['torre', 50, 34, 150], ['comum', 17, 22, 58], ['tanque', 84, 17, 74], ['voador', 30, 9, 60], ['eliteTerra', 13, 52, 78], ['regenerador', 88, 50, 62], ['voadorPesado', 70, 7, 70]].map(([n, x, y, w]) => `<img src="arte/${n}.svg" alt="" style="left:${x}%;top:${y}%;width:${w}px">`).join('');
+
+/* ---------- arte: cada figura é um arquivo em arte/. Troque o arquivo para trocar o desenho ---------- */
+const ARTE = {};
+for (const n of [...DADOS.TIPOS, 'torre', 'canhao', 'arena']) {
+  const i = new Image(); i.onload = () => { const T = n === 'arena' ? 1600 : 256, k = T / Math.max(i.naturalWidth, i.naturalHeight), c = document.createElement('canvas');
+    c.width = i.naturalWidth * k; c.height = i.naturalHeight * k; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); ARTE[n] = c; }; i.src = `arte/${n}.svg`;
+}
+
+/* ---------- batalha ---------- */
+const tela = $('tela'), cx = tela.getContext('2d'); let W = 0, H = 0, dpr = 1, pausa = false, quadro = 0, raio = 300;
+const medir = () => { const r = tela.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; tela.width = W * dpr; tela.height = H * dpr; };
+const roTela = new ResizeObserver(medir); roTela.observe(tela);
+const velMax = () => S.teste ? 10 : F.velMax(nivelP('propulsao'));
+function iniciar() {
+  if (S.grau > S.grauMax) return;
+  B = MOTOR.nova(S, S.grau); pausa = false; raio = B.s.alc + 85; S.vel = Math.min(S.vel, velMax());
+  $('hub').hidden = true; $('batalha').hidden = false; document.body.classList.add('lutando'); $('d-res').close(); scrollTo(0, 0);
+  $('h-grau').textContent = 'Grau ' + B.grau; $('b-pausa').textContent = 'Pausar'; ondaVista = 0; medir(); linhas('bat'); mostraVel();
+}
+function mostraVel() { const m = velMax(); $('v-val').textContent = nf1.format(S.vel) + 'x'; $('v-menos').disabled = S.vel <= 1; $('v-mais').disabled = S.vel >= m; $('v-mais').title = m < 10 ? 'A pesquisa Propulsão Temporal aumenta o limite' : ''; }
+$('v-mais').onclick = () => { S.vel = Math.min(velMax(), Math.floor(S.vel) + 1); mostraVel(); };
+$('v-menos').onclick = () => { S.vel = Math.max(1, Math.ceil(S.vel) - 1); mostraVel(); };
+$('b-pausa').onclick = () => { pausa = !pausa; $('b-pausa').textContent = pausa ? 'Continuar' : 'Pausar'; };
+$('b-fim').onclick = () => { if (B) acabar(true); };
+$('b-iniciar').onclick = iniciar; $('r-denovo').onclick = iniciar;
+$('r-hub').onclick = () => { $('d-res').close(); hub(); };
+$('d-res').addEventListener('cancel', e => { e.preventDefault(); $('d-res').close(); hub(); });
+function hub() { B = null; $('batalha').hidden = true; $('hub').hidden = false; document.body.classList.remove('lutando'); tudo(); }
+function acabar(quis) {
+  const b = B; B = null; const c = MOTOR.creditos(b), o = b.onda, novo = o > (S.rec[b.grau] || 0);
+  S.pend = null; S.cred += c; S.partidas++; if (novo) S.rec[b.grau] = o; salvar(true); som('fim');
+  $('r-tit').textContent = `Onda ${nf.format(o)}`; $('r-sub').textContent = (quis ? 'Partida encerrada.' : 'A torre caiu.') + (novo ? ' Novo recorde neste grau!' : ` Seu recorde neste grau é a onda ${S.rec[b.grau]}.`);
+  $('r-dados').innerHTML = [['Créditos ganhos', num(c)], ['Inimigos abatidos', num(b.abates)], ['Suprimentos obtidos', num(b.supTotal)], ['Créditos no total', num(S.cred)]].map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join('');
+  $('d-res').showModal();
+}
+let ondaVista = 0;
+function mudouOnda() {
+  ondaVista = B.onda; $('h-onda').textContent = 'Onda ' + nf.format(B.onda);
+  const p = F.pesos(B.onda + 1), soma = p.reduce((a, c) => a + c, 0); $('prox').lastElementChild.innerHTML = DADOS.TIPOS.map((t, i) => [t, p[i]]).filter(x => x[1]).map(([t, v]) => `<span><img src="arte/${t}.svg" alt="">${INIMIGOS[t].nome}<b>${Math.round(v / soma * 100)}%</b></span>`).join('') + ((B.onda + 1) % 10 ? '' : '<span>Mais um chefe</span>');
+  if (B.onda % 10 === 0) aviso('Chefe nesta onda!');
+  if (B.onda >= ECON.ondaDesbloqueio && B.grau === S.grauMax && S.grauMax < 50) { S.grauMax++; S.dia += ECON.diamantesPorGrau; aviso(`Grau ${S.grauMax} aberto: +${ECON.diamantesPorGrau} diamantes`); }
+  S.pend = { onda: B.onda, grau: B.grau, cred: MOTOR.creditos(B) }; salvar();
+}
+function hudQuadro() {
+  if (B.onda !== ondaVista) mudouOnda();
+  $('h-sup').textContent = 'Suprimentos ' + num(B.sup);
+  $('h-vida').firstElementChild.style.transform = `scaleX(${B.hp / B.s.hp})`; $('h-vida').lastElementChild.textContent = `${num(Math.ceil(B.hp))} / ${num(B.s.hp)}` + (B.muro > 0 ? ` · muro ${num(B.muro)}` : '');
+  $('h-tempo').firstElementChild.style.transform = `scaleX(${B.tOnda / TORRE.ondaSeg})`;
+}
+function desenha() {
+  const R = Math.min(W, H) / 2; raio += (B.s.alc + 85 - raio) * .05; const k = R / raio;
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.fillStyle = '#5a382b'; cx.fillRect(0, 0, W, H);
+  const oy = W < 560 ? H * .53 : H * .52; cx.translate(W / 2, oy); cx.scale(k, k);
+  const A = Math.max(820, W / k * 1.02, H / k * 1.1); if (ARTE.arena) cx.drawImage(ARTE.arena, -A / 2, -A / 2, A, A);
+  const circ = (x, y, r) => { cx.beginPath(); cx.arc(x, y, r, 0, 7); };
+  cx.lineWidth = 2; cx.strokeStyle = '#ffe9a866'; cx.setLineDash([10, 8]); circ(0, 0, B.s.alc); cx.stroke(); cx.setLineDash([]);
+  for (const m of B.minas) { cx.fillStyle = '#1d1311'; circ(m.x, m.y, 9); cx.fill(); cx.fillStyle = '#ff5a3c'; circ(m.x, m.y, 3.5); cx.fill(); }
+  if (B.muro > 0) { cx.lineWidth = 8; cx.strokeStyle = '#1d1311'; circ(0, 0, 66); cx.stroke(); cx.lineWidth = 4; cx.strokeStyle = '#c9d3d6'; circ(0, 0, 66); cx.stroke(); }
+  const ini = [...B.ini].sort((a, b) => a.y - b.y); let torre = false;
+  const dTorre = () => { torre = true; if (ARTE.torre) cx.drawImage(ARTE.torre, -40, -60, 80, 100);
+    if (ARTE.canhao) { const rec = Math.max(0, 1 - (B.t - (B.tiro ?? -9)) / .1) * 5; cx.save(); cx.translate(0, -44); cx.rotate(B.mira); cx.drawImage(ARTE.canhao, -30 - rec, -32, 64, 64); cx.restore(); } };
+  for (const e of ini) {
+    if (!torre && e.y > 0) dTorre();
+    const T = e.d.tam * (e.boss ? 1.35 : 1), pula = e.d.voa ? -14 + Math.sin(e.t * 6) * 4 : -Math.abs(Math.sin(e.t * 7)) * 4;
+    cx.globalAlpha = Math.min(1, e.idade * 2.5);
+    cx.fillStyle = '#1d131155'; cx.beginPath(); cx.ellipse(e.x, e.y + T * .4, T * .36, T * .12, 0, 0, 7); cx.fill();
+    cx.save(); cx.translate(e.x, e.y + pula); if (e.x > 0 && e.tipo !== 'escudeiro' || e.x < 0 && e.tipo === 'escudeiro') cx.scale(-1, 1);
+    if (e.hit > 0) cx.scale(1.12, .9);
+    if (ARTE[e.tipo]) cx.drawImage(ARTE[e.tipo], -T / 2, -T / 2, T, T); else { cx.fillStyle = '#c8643c'; circ(0, 0, T / 2.4); cx.fill(); }
+    cx.restore();
+    const p = e.vida / e.max, L = T * .8, y = e.y - T * .62 + (e.d.voa ? -12 : 0);
+    cx.fillStyle = '#1d1311'; cx.fillRect(e.x - L / 2 - 1.5, y - 1.5, L + 3, 7); cx.fillStyle = p > .6 ? '#7ccf5a' : p > .3 ? '#ffc23c' : '#ff5a3c'; cx.fillRect(e.x - L / 2, y, L * p, 4);
+    if (e.escudo > 0) { cx.fillStyle = '#c9e6f2'; cx.fillRect(e.x - L / 2, y - 4, L * e.escudo / e.escMax, 3); }
+    texto(curto(e.vida), e.x, y - 5, Math.max(11, 10 / k), '#fbeedd'); cx.globalAlpha = 1;
+  }
+  if (!torre) dTorre();
+  if (B.s.tem('orbQ')) for (let i = 0; i < B.s.orbQ; i++) { const a = B.orbAng + i * Math.PI * 2 / B.s.orbQ; cx.fillStyle = '#1d1311'; circ(Math.cos(a) * 105, Math.sin(a) * 105, 11); cx.fill(); cx.fillStyle = '#6fd3da'; circ(Math.cos(a) * 105, Math.sin(a) * 105, 8); cx.fill(); }
+  cx.lineCap = 'round';
+  for (const p of B.proj) { const a = p.a || 0; cx.strokeStyle = '#1d1311'; cx.lineWidth = 9; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x - Math.cos(a) * 14, p.y - Math.sin(a) * 14); cx.stroke(); cx.strokeStyle = p.salto ? '#6fd3da' : '#ffd23f'; cx.lineWidth = 5; cx.stroke(); }
+  for (const f of B.fx) {
+    const q = f.t / f.d; cx.globalAlpha = 1 - q;
+    if (f.k === 'morte') { cx.fillStyle = '#ffe9a8'; for (let i = 0; i < 7; i++) { const a = i * .9 + f.x, r = f.r * (.4 + q * 1.3); circ(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r, 5 * (1 - q) + 1); cx.fill(); } }
+    else if (f.k === 'num') texto(curto(f.v), f.x, f.y - 26 - q * 22, 17, f.cor);
+    else if (f.k === 'txt') texto(f.v, f.x, f.y - 26 - q * 22, 14, '#fbeedd');
+    else { cx.strokeStyle = f.k === 'choque' ? '#9fe6ea' : '#ff9a35'; cx.lineWidth = 7 * (1 - q) + 1; circ(f.x, f.y, Math.max(1, f.r * q)); cx.stroke(); }
+    cx.globalAlpha = 1;
+  }
+}
+function texto(t, x, y, s, cor) { cx.font = `700 ${s}px "Barlow Condensed",sans-serif`; cx.textAlign = 'center'; cx.lineJoin = 'round'; cx.lineWidth = 3; cx.strokeStyle = '#1d1311'; cx.strokeText(t, x, y); cx.fillStyle = cor; cx.fillText(t, x, y); }
+
+let antes = 0;
+function laco(t) {
+  requestAnimationFrame(laco); const dt = Math.min(.05, (t - antes) / 1000); antes = t; if (!B) return;
+  if (!pausa && !document.querySelector('dialog[open]')) {
+    let r = dt * S.vel; while (r > 1e-6 && !B.fim) { const p = Math.min(r, 1 / 60); MOTOR.passo(B, p); r -= p; }
+    for (const s of new Set(B.sons)) som(s); B.sons.length = 0;
+  }
+  desenha(); hudQuadro(); if (++quadro % 12 === 0) valores('bat');
+  if (B.fim) acabar(false);
+}
+setInterval(() => {
+  const m = tickPesquisa(); if (m && B) valores('bat');
+  if (!B && !$('hub').hidden) { if (m) { moedas(); desenhaAba(); } else if (aba === 'pesq') relogio(); }
+  nuvem();
+}, 1000);
+addEventListener('keydown', e => { if (B && e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('b-pausa').click(); } });
+
+/* ---------- ajustes ---------- */
+$('b-ajustes').onclick = () => { $('c-som').checked = S.som; $('c-teste').checked = S.teste; $('teste').hidden = !S.teste; $('b-zerar').textContent = 'Apagar meu progresso'; $('d-aj').showModal(); };
+$('aj-ok').onclick = () => $('d-aj').close();
+$('c-som').onchange = e => { S.som = e.target.checked; salvar(); };
+$('c-teste').onchange = e => { S.teste = e.target.checked; $('teste').hidden = !S.teste; salvar(); };
+$('t-cred').onclick = () => { S.cred += 1e5; salvar(); tudo(); };
+$('t-dia').onclick = () => { S.dia += 1000; salvar(); tudo(); };
+$('t-pesq').onclick = () => { if (!S.ativas.length) return aviso('Nenhuma pesquisa em andamento'); for (const a of S.ativas) S.pesq[a.id] = Math.min(PESQ.niveis, nivelP(a.id) + 10); S.ativas = S.ativas.filter(a => nivelP(a.id) < PESQ.niveis); salvar(); tudo(); aviso('+10 níveis'); };
+$('t-grau').onclick = () => { if (S.grauMax < 50) { S.grauMax++; S.dia += ECON.diamantesPorGrau; salvar(); tudo(); aviso(`Grau ${S.grauMax} aberto`); } };
+$('b-zerar').onclick = e => { if (e.target.textContent !== 'Tocar de novo para apagar tudo') { e.target.textContent = 'Tocar de novo para apagar tudo'; return; } for (const k in S) delete S[k]; Object.assign(S, novoSave()); salvar(true); $('d-aj').close(); tudo(); aviso('Progresso apagado'); };
+
+resgatar(); tickPesquisa(); tudo(); requestAnimationFrame(laco); ligarNuvem();
+}
