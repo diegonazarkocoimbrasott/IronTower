@@ -6,7 +6,7 @@ const RAMOS = [['ataque', 'Ataque'], ['defesa', 'Defesa'], ['economia', 'Economi
 const GRUPOS = [...RAMOS, ['geral', 'Geral']];
 
 /* ---------- save ---------- */
-const novoSave = () => ({ v: 6, t: 0, cred: 0, dia: 0, frag: 0, perm: {}, lib: {}, pesq: {}, ativas: [], slots: PESQ.slotsGratis,
+const novoSave = () => ({ v: 7, t: 0, cred: 0, dia: 0, frag: 0, perm: {}, lib: {}, pesq: {}, ativas: [], slots: PESQ.slotsGratis,
   grau: 1, grauMax: 1, rec: {}, partidas: 0, vel: 1, som: true, teste: false, pend: null,
   login: { dia: 0, data: '' }, anun: { data: '', n: 0 }, marcos: {}, passe: false });
 let S = novoSave();
@@ -48,7 +48,18 @@ function migrar(s) {
     for (let k = 0; k < n; k++) s.cred += 40 * Math.pow(1.18, k + 1);
     if (a >= 0) s.ativas.splice(a, 1); delete s.pesq.propulsao;
   }
-  s.v = 6; return s;
+  // v7: Dano do Orbe saiu (o orbe elimina na hora), são no máximo 6 orbes e a velocidade tem 25 níveis. O que foi gasto a mais volta em créditos.
+  if (s.v < 7) {
+    const a = s.ativas.findIndex(x => x.id === 'orbD'), Q = MOTOR.PORID.orbQ, V = MOTOR.PORID.orbV, n = (s.pesq.orbD || 0) + (a >= 0 ? 1 : 0);
+    for (let k = 0; k < n; k++) s.cred += 56 * Math.pow(1.1, k + 1);
+    for (let k = 0; k < (s.perm.orbD || 0); k++) s.cred += 140 * Math.pow(1.18, k + 1);
+    if (a >= 0) s.ativas.splice(a, 1); delete s.pesq.orbD; delete s.perm.orbD;
+    const q = s.ativas.findIndex(x => x.id === 'orbQ'), soma = () => (s.perm.orbQ || 0) + (s.pesq.orbQ || 0);
+    if (q >= 0 && soma() >= F.nivelMax(Q)) { s.cred += F.custoPesq(Q, s.pesq.orbQ || 0); s.ativas.splice(q, 1); }
+    while (soma() > F.nivelMax(Q)) { if (s.pesq.orbQ) s.cred += F.custoPesq(Q, --s.pesq.orbQ); else s.cred += F.custo(Q, --s.perm.orbQ, 'perm'); }
+    while ((s.perm.orbV || 0) > V.niveis) s.cred += F.custo(V, --s.perm.orbV, 'perm');
+  }
+  s.v = 7; return s;
 }
 migrar(S);
 const tBoot = S.t;
@@ -293,8 +304,8 @@ $('palco-hub').innerHTML = [['arena', 50, 47, 1300], ['torre', 50, 34, 150], ['c
 
 /* ---------- arte: cada figura é um arquivo em arte/. Troque o arquivo para trocar o desenho ---------- */
 const ARTE = {}, TIROS = ['tiro', 'tiro-critico', 'tiro-super'], GOLPES = ['golpe', 'golpe-critico', 'golpe-super'];
-for (const n of [...DADOS.TIPOS, 'mina', 'mina-interna', 'torre', 'canhao', 'arena', ...TIROS, ...GOLPES]) {
-  const i = new Image(); i.onload = () => { const T = n === 'arena' ? 1600 : 256, k = T / Math.max(i.naturalWidth, i.naturalHeight), c = document.createElement('canvas');
+for (const n of [...DADOS.TIPOS, 'chefe', 'mina', 'mina-interna', 'torre', 'canhao', 'arena', ...TIROS, ...GOLPES]) {
+  const i = new Image(); i.onload = () => { const T = n === 'arena' ? 1600 : INIMIGOS[n] && n !== 'chefe' ? 144 : 256, k = T / Math.max(i.naturalWidth, i.naturalHeight), c = document.createElement('canvas');
     c.width = i.naturalWidth * k; c.height = i.naturalHeight * k; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); ARTE[n] = c; }; i.src = `arte/${n}.svg`;
 }
 
@@ -388,8 +399,8 @@ function mudouOnda() {
   if (calmo && B.gratis.length) aviso('Grátis nesta onda\n' + B.gratis.map(id => `${RAMOS.find(r => r[0] === MOTOR.PORID[id].ramo)[1]}: ${nomeDe(id)} +1`).join('\n'), true);
   if (B.gratis.length) { B.gratis.length = 0; valores('bat'); }
   ondaVista = B.onda; $('h-onda').textContent = 'Onda ' + nf.format(B.onda);
-  const p = F.pesos(B.onda + 1), soma = p.reduce((a, c) => a + c, 0); $('prox').lastElementChild.innerHTML = DADOS.TIPOS.map((t, i) => [t, p[i]]).filter(x => x[1]).map(([t, v]) => `<span><img src="arte/${t}.svg" alt="">${INIMIGOS[t].nome}<b>${nf1.format(v / soma * 100)}%</b></span>`).join('') + ((B.onda + 1) % 10 ? '' : '<span>Mais um chefe</span>');
-  if (calmo && B.onda % 10 === 0) aviso('Chefe nesta onda!');
+  const p = F.pesos(B.onda + 1), soma = p.reduce((a, c) => a + c, 0); $('prox').lastElementChild.innerHTML = DADOS.TIPOS.map((t, i) => [t, p[i]]).filter(x => x[1]).map(([t, v]) => `<span><img src="arte/${t}.svg" alt="">${INIMIGOS[t].nome}<b>${nf1.format(v / soma * 100)}%</b></span>`).join('') + ((B.onda + 1) % DADOS.CHEFE.cada ? '' : `<span><img src="arte/chefe.svg" alt="">${INIMIGOS.chefe.nome}<b>chefe</b></span>`);
+  if (calmo && B.onda % DADOS.CHEFE.cada === 0) aviso(`Chefe nesta onda: ${INIMIGOS.chefe.nome}!`);
   if (B.onda >= ECON.ondaDesbloqueio && B.grau === S.grauMax && S.grauMax < 50) { S.grauMax++; S.dia += ECON.diamantesPorGrau; avisoGrau(); }
   pagarMarcos(B.grau, B.onda);
   S.pend = { onda: B.onda, grau: B.grau, cred: MOTOR.creditos(B) }; salvar();
@@ -398,7 +409,7 @@ function hudQuadro() {
   if (B.onda !== ondaVista) mudouOnda();
   $('h-sup').textContent = 'Suprimentos ' + num(B.sup); $('h-cred').textContent = `Créditos +${num(MOTOR.creditos(B))} (${nf2.format(F.creditoGrau(B.grau))}x)`;
   $('h-vida').firstElementChild.style.transform = `scaleX(${B.hp / B.s.hp})`; $('h-vida').lastElementChild.textContent = `${num(Math.ceil(B.hp))} / ${num(B.s.hp)}` + (B.muro > 0 ? ` · muro ${num(B.muro)}` : '');
-  $('h-tempo').firstElementChild.style.transform = `scaleX(${B.tOnda / TORRE.ondaSeg})`;
+  $('h-tempo').firstElementChild.style.transform = `scaleX(${B.tOnda / B.durOnda})`;
 }
 function desenha() {
   const R = Math.min(W, H) / 2; raio += (B.s.alc + 85 - raio) * .05; const k = R / raio;
@@ -411,14 +422,14 @@ function desenha() {
   // mina interna: apagada enquanto está sendo refeita
   for (const m of B.internas) if (ARTE['mina-interna'] && m.x != null) { cx.globalAlpha = m.volta > 0 ? .25 : 1; cx.drawImage(ARTE['mina-interna'], m.x - 25, m.y - 25, 50, 50); cx.globalAlpha = 1; }
   if (B.muro > 0) { cx.lineWidth = 8; cx.strokeStyle = '#1d1311'; circ(0, 0, 66); cx.stroke(); cx.lineWidth = 4; cx.strokeStyle = '#c9d3d6'; circ(0, 0, 66); cx.stroke(); }
-  const ini = [...B.ini].sort((a, b) => a.y - b.y), leve = ini.length > 24; let torre = false;   // campo cheio: o número da vida só aparece nos feridos e nos chefes
+  const ini = [...B.ini].sort((a, b) => a.y - b.y), leve = ini.length > 24; let torre = false;   // com mais de 24 em campo, o número da vida só aparece nos feridos e nos chefes; com mais de 60, só nos chefes
   const dTorre = () => { torre = true; if (ARTE.torre) cx.drawImage(ARTE.torre, -40, -60, 80, 100);
     if (ARTE.canhao) { const rec = Math.max(0, 1 - (B.t - (B.tiro ?? -9)) / .1) * 5; cx.save(); cx.translate(0, -44); cx.rotate(B.mira); cx.drawImage(ARTE.canhao, -30 - rec, -32, 64, 64); cx.restore(); } };
   for (const e of ini) {
     if (!torre && e.y > 0) dTorre();
-    const T = e.d.tam * (e.boss ? 1.35 : 1), pula = e.d.voa ? -14 + Math.sin(e.t * 6) * 4 : -Math.abs(Math.sin(e.t * 7)) * 4;
+    const T = e.d.tam, pula = e.d.voa ? -14 + Math.sin(e.t * 6) * 4 : -Math.abs(Math.sin(e.t * 7)) * 4;
     cx.globalAlpha = Math.min(1, e.idade * 2.5);
-    cx.fillStyle = '#1d131155'; cx.beginPath(); cx.ellipse(e.x, e.y + T * .4, T * .36, T * .12, 0, 0, 7); cx.fill();
+    if (ini.length <= 60 || e.boss) { cx.fillStyle = '#1d131155'; cx.beginPath(); cx.ellipse(e.x, e.y + T * .4, T * .36, T * .12, 0, 0, 7); cx.fill(); }
     cx.save(); cx.translate(e.x, e.y + pula); if (e.x > 0 && e.tipo !== 'escudeiro' || e.x < 0 && e.tipo === 'escudeiro') cx.scale(-1, 1);
     if (e.hit > 0) cx.scale(1.12, .9);
     if (ARTE[e.tipo]) cx.drawImage(ARTE[e.tipo], -T / 2, -T / 2, T, T); else { cx.fillStyle = '#c8643c'; circ(0, 0, T / 2.4); cx.fill(); }
@@ -426,7 +437,7 @@ function desenha() {
     const p = e.vida / e.max, L = T * .8, y = e.y - T * .62 + (e.d.voa ? -12 : 0);
     cx.fillStyle = '#1d1311'; cx.fillRect(e.x - L / 2 - 1.5, y - 1.5, L + 3, 7); cx.fillStyle = p > .6 ? '#7ccf5a' : p > .3 ? '#ffc23c' : '#ff5a3c'; cx.fillRect(e.x - L / 2, y, L * p, 4);
     if (e.escudo > 0) { cx.fillStyle = '#c9e6f2'; cx.fillRect(e.x - L / 2, y - 4, L * e.escudo / e.escMax, 3); }
-    if (!leve || e.boss || p < 1) texto(curto(e.vida), e.x, y - 5, Math.max(11, 10 / k), '#fbeedd'); cx.globalAlpha = 1;
+    if (e.boss || !leve || p < 1 && ini.length <= 60) texto(curto(e.vida), e.x, y - 5, Math.max(11, 10 / k), '#fbeedd'); cx.globalAlpha = 1;
   }
   if (!torre) dTorre();
   if (B.s.tem('orbQ')) for (let i = 0; i < B.s.orbQ; i++) { const a = B.orbAng + i * Math.PI * 2 / B.s.orbQ; cx.fillStyle = '#1d1311'; circ(Math.cos(a) * B.s.orbPos, Math.sin(a) * B.s.orbPos, 11); cx.fill(); cx.fillStyle = '#6fd3da'; circ(Math.cos(a) * B.s.orbPos, Math.sin(a) * B.s.orbPos, 8); cx.fill(); }

@@ -1,7 +1,7 @@
 // Simulação da batalha. Não desenha nada: recebe o save e avança em passos fixos.
 const MOTOR = (() => {
   const D = typeof DADOS !== 'undefined' ? DADOS : require('./dados.js');
-  const { TORRE, ECON, INIMIGOS, TIPOS, UPGRADES, F } = D;
+  const { TORRE, CHEFE, ECON, INIMIGOS, TIPOS, UPGRADES, F } = D;
   const PORID = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
   const liberado = (save, u) => u.pai ? !!save.lib[u.pai] : !u.lib || !!save.lib[u.id];
 
@@ -56,7 +56,6 @@ const MOTOR = (() => {
     for (let i = 0; i < p.length; i++) if ((r -= p[i]) < 0) return TIPOS[i];
     return 'comum';
   }
-  function chefe(onda) { return onda < 200 ? 'tanque' : onda < 900 ? 'blindado' : ['eliteTerra', 'eliteVoador', 'colosso'][(onda / 10) % (onda < 2000 ? 2 : 3)];  }
   function proximaOnda(b) {
     if (b.onda > 0) {                       // onda superada
       ganhar(b, ECON.porOnda * F.supInimigo(b.onda, b.grau) * (1 + b.s.dOnda));
@@ -67,29 +66,33 @@ const MOTOR = (() => {
     melhoriasGratis(b);
     if (!b.s.tem('sAta') || Math.random() >= b.s.sAta) b.nvAta++;
     if (!b.s.tem('sVid') || Math.random() >= b.s.sVid) b.nvVid++;
-    const n = F.qtd(b.onda), dt = TORRE.spawnSeg / n;
+    const n = F.qtd(b.onda), dt = F.ondaSeg(b.onda) * TORRE.spawn / n; b.durOnda = F.ondaSeg(b.onda);
     for (let i = 0; i < n; i++) {
-      const boss = b.onda % 10 === 0 && i === n - 1;
-      b.fila.push({ em: b.t + i * dt, tipo: boss ? chefe(b.onda) : sorteia(b.onda), boss, onda: b.onda, ata: b.nvAta, vid: b.nvVid });
+      const boss = b.onda % CHEFE.cada === 0 && i === 0;
+      b.fila.push({ em: b.t + i * dt, tipo: boss ? 'chefe' : sorteia(b.onda), boss, onda: b.onda, ata: b.nvAta, vid: b.nvVid });
     }
   }
   function nasce(b, q) {
-    const d = INIMIGOS[q.tipo], a = Math.random() * Math.PI * 2, r = b.s.alc + TORRE.folgaSpawn;
+    const d = q.boss ? F.chefe(q.onda) : INIMIGOS[q.tipo], a = Math.random() * Math.PI * 2, r = b.s.alc + TORRE.folgaSpawn;
     const k = F.forca(q.onda), vida = d.vida * k * F.vidaInimigo(q.vid, b.grau);
     if (b.ini.length >= TORRE.maxCampo && !q.boss) {   // campo cheio: o recém-chegado se junta a um igual (ou a qualquer um), que fica mais forte e paga pelos dois
-      const vivos = b.ini.filter(e => e.vida > 0 && !e.pago), o = vivos.find(e => e.tipo === q.tipo) || vivos[0];
-      if (o) { o.vida += vida; o.max += vida; o.dano += d.dano * k * F.danoInimigo(q.ata, b.grau); o.sup += k * F.supInimigo(q.onda, b.grau) * d.ganho / o.d.ganho; o.k += k; b.abates++; return; }
+      const vivos = b.ini.filter(e => e.vida > 0 && !e.boss), livres = vivos.filter(e => !e.pago), o = livres.find(e => e.tipo === q.tipo) || livres[0] || vivos[0];
+      if (o) { o.vida += vida; o.max += vida; o.dano += d.dano * k * F.danoInimigo(q.ata, b.grau); o.sup += k * F.supInimigo(q.onda, b.grau) * d.ganho / o.d.ganho; o.k += k; b.abates++;
+        if (o.pago) premiar(b, d, k * F.supInimigo(q.onda, b.grau), k);   // o outro já pagou ao chegar à torre: este paga agora
+        return; }
     }
     b.ini.push({ id: b.id++, tipo: q.tipo, d, boss: q.boss, x: Math.cos(a) * r, y: Math.sin(a) * r, r, vida, max: vida,
       escudo: d.escudo ? vida * d.escudo : 0, escMax: d.escudo ? vida * d.escudo : 0, sup: k * F.supInimigo(q.onda, b.grau), k,
-      dano: d.dano * k * F.danoInimigo(q.ata, b.grau), t: Math.random() * 3, golpe: 0, emp: 0, pago: false, previsto: 0, orb: 0, hit: 0, idade: 0 });
+      dano: d.dano * k * F.danoInimigo(q.ata, b.grau), t: Math.random() * 3, golpe: 0, emp: 0, pago: false, previsto: 0, hit: 0, idade: 0 });
   }
   function ganhar(b, v) { b.sup += v; b.supTotal += v; }
   function pagar(b, e) {
     if (e.pago) return; e.pago = true; b.abates++;
-    const v = ECON.porAbate * e.d.ganho * e.sup * (1 + b.s.bDin);
-    ganhar(b, v);
-    b.credExtra += ECON.creditoAbate * e.k * F.raridade(e.d) * b.s.mElim;
+    premiar(b, e.d, e.sup, e.k);
+  }
+  function premiar(b, d, sup, k) {
+    ganhar(b, ECON.porAbate * d.ganho * sup * (1 + b.s.bDin));
+    b.credExtra += ECON.creditoAbate * k * F.raridade(d) * b.s.mElim;
   }
   function curar(b, v) { b.hp = Math.min(b.s.hp, b.hp + v); }
   function fx(b, o) { if (b.fx.length < (o.k === 'num' || o.k === 'golpe' ? 40 : 70)) b.fx.push(Object.assign({ t: 0, d: .5 }, o)); }
@@ -103,8 +106,9 @@ const MOTOR = (() => {
     e.vida -= dano; e.hit = .12;
     if (crit >= 0) fx(b, { k: 'num', x: e.x + (Math.random() - .5) * 18, y: e.y, d: crit ? .8 : .5, v: dano, crit });
     if (b.s.tem('roubo')) curar(b, dano * b.s.roubo * .2);
-    if (e.vida <= 0) { pagar(b, e); fx(b, { k: 'morte', x: e.x, y: e.y, d: .45, r: e.d.tam / 2, voa: e.d.voa }); b.sons.push('morte'); }
+    if (e.vida <= 0) morrer(b, e);
   }
+  function morrer(b, e) { e.vida = 0; pagar(b, e); fx(b, { k: 'morte', x: e.x, y: e.y, d: .45, r: e.d.tam / 2, voa: e.d.voa }); b.sons.push('morte'); }
   // crit: 0 normal, 1 crítico, 2 supercrítico. Sorteado no disparo, para o tiro já sair com a imagem certa.
   const sorteiaCrit = b => Math.random() >= b.s.critC ? 0 : b.s.tem('supC') && Math.random() < b.s.supC ? 2 : 1;
   function golpear(b, e, forca, crit, a) {
@@ -155,7 +159,7 @@ const MOTOR = (() => {
   function passo(b, dt) {
     if (b.fim) return;
     const s = b.s; b.t += dt; b.tOnda += dt;
-    if (b.tOnda >= TORRE.ondaSeg) proximaOnda(b);
+    if (b.tOnda >= b.durOnda) proximaOnda(b);
     while (b.fila.length && b.fila[0].em <= b.t) nasce(b, b.fila.shift());
     if (s.regen) curar(b, s.hp * s.regen * dt);
     if (s.muroHp) {
@@ -192,7 +196,7 @@ const MOTOR = (() => {
         if (!o) { p.fim = true; continue; }
         p.alvo = o; p.prev = previsao(b, p, o); o.previsto += p.prev;
       }
-      const e = p.alvo, dx = e.x - p.x, dy = e.y - p.y, r = Math.hypot(dx, dy), v = 620 * dt;
+      const e = p.alvo, dx = e.x - p.x, dy = e.y - p.y, r = Math.hypot(dx, dy), v = TORRE.tiroVel * s.velT * dt;
       p.a = Math.atan2(dy, dx);
       if (r > v + 8) { p.x += dx / r * v; p.y += dy / r * v; continue; }
       p.fim = true; e.previsto = Math.max(0, e.previsto - p.prev);
@@ -203,12 +207,12 @@ const MOTOR = (() => {
         if (o) atirar(b, o, e.x, e.y, p.salto + 1, e);
       }
     }
-    // orbes
+    // orbes: o toque elimina na hora, com escudo e armadura. O chefe passa por eles
     if (s.tem('orbQ')) {
-      b.orbAng += s.orbV * dt;
+      b.orbAng += s.orbV * TORRE.orbeGiro * dt;
       for (let i = 0; i < s.orbQ; i++) {
         const a = b.orbAng + i * Math.PI * 2 / s.orbQ, x = Math.cos(a) * s.orbPos, y = Math.sin(a) * s.orbPos;
-        for (const e of b.ini) if (e.vida > 0 && b.t > e.orb && Math.hypot(e.x - x, e.y - y) < e.d.tam * .4 + 9) { e.orb = b.t + .5; ferir(b, e, s.dano * s.orbD); }
+        for (const e of b.ini) if (e.vida > 0 && !e.boss && Math.hypot(e.x - x, e.y - y) < e.d.tam * .4 + 9) morrer(b, e);
       }
     }
     if (s.tem('chq') && (b.tChq += dt) >= s.chqF) { b.tChq = 0; choque(b, s.chq); }

@@ -6,9 +6,9 @@ const save = (o = {}) => Object.assign({ perm: {}, lib: {} }, o);
 const semSorte = (f, r = Math.random) => { Math.random = () => .99; try { return f(); } finally { Math.random = r; } };
 const novaReal = M.nova; M.nova = (...a) => semSorte(() => novaReal(...a));
 
-test('GDD 8: 17 + 21 + 12 parâmetros, mais 2 de orbes', () => {
+test('GDD 8: 17 + 21 + 12 parâmetros, mais Velocidade do Tiro e Distância do Orbe', () => {
   const n = r => D.UPGRADES.filter(u => u.ramo === r).length;
-  ok.deepEqual([n('ataque'), n('defesa'), n('economia')], [17, 23, 12]);
+  ok.deepEqual([n('ataque'), n('defesa'), n('economia')], [18, 22, 12]);
 });
 test('mistura: começa só com Comum e Rápido, muda pouco a cada onda e o Colosso surge na 2.000', () => {
   const T = D.TIPOS, em = (w, t) => F.pesos(w)[T.indexOf(t)];
@@ -71,21 +71,41 @@ test('liberação depende só do pagamento, e abre os itens ligados', () => {
 });
 test('itens contados: total do jogo é o limite e cada unidade custa caro', () => {
   const u = M.PORID.orbQ;
-  ok.equal(F.total(u, 2, 1, 3), 7); ok.equal(F.total(u, 7, 7, 7), 8);
+  ok.equal(F.total(u, 2, 1, 1), 5); ok.equal(F.total(u, 7, 7, 7), 6);
   ok.deepEqual([0, 1, 6].map(n => F.custo(u, n, 'perm')), [22500, 45000, 1440000]);
   ok.deepEqual([0, 1].map(n => F.custoPesq(u, n)), [13500, 27000]); ok.equal(F.segPesq(0, 0, u), 7200);
-  const b = M.nova(save({ lib: { orbQ: true }, perm: { orbQ: 3 }, pesq: { orbQ: 3 } }), 1); b.sup = 1e9;
-  ok.ok(M.comprar(b, u)); ok.equal(b.s.orbQ, 8); ok.equal(M.comprar(b, u), false);
+  const b = M.nova(save({ lib: { orbQ: true }, perm: { orbQ: 2 }, pesq: { orbQ: 2 } }), 1); b.sup = 1e9;
+  ok.ok(M.comprar(b, u)); ok.equal(b.s.orbQ, 6); ok.equal(M.comprar(b, u), false);
 });
-test('orbes: distância até o alcance do ataque, posição escolhida e dano próprio', () => {
+test('orbes: distância até o alcance do ataque, posição escolhida, giro até 2x', () => {
   const lib = { orbQ: true }, s = p => M.nova(save({ lib, ...p }), 1);
   ok.equal(s({}).s.orbPos, 105);
   const b = s({ perm: { orbR: 5000 } }); ok.equal(b.s.orbR, b.s.alc); b.sup = 1e9;
   ok.equal(M.comprar(b, M.PORID.orbR), false, 'no limite, não cobra'); ok.ok(M.comprar(b, M.PORID.alc)); ok.equal(b.s.orbR, b.s.alc);
   ok.equal(s({ orbPos: 0 }).s.orbPos, M.ORB_MIN);
-  const dano = perm => semSorte(() => { const b = s({ perm }); b.recarga = 1e9;   // só os orbes atacam
-     let v = 0; while (!v && b.t < 60) { const a = b.ini.map(e => [e, e.vida]); M.passo(b, 1 / 60); for (const [e, x] of a) if (e.vida < x) v = x - e.vida; } return v; });
-  ok.equal(dano({}).toFixed(3), '68.000'); ok.equal(dano({ orbD: 20 }).toFixed(3), '176.800');
+  ok.equal(M.PORID.orbD, undefined); ok.equal(s({}).s.orbV, 1); ok.equal(s({ perm: { orbV: 25 }, pesq: { orbV: 100 } }).s.orbV, 2);
+});
+test('orbes: o toque elimina qualquer inimigo e paga por ele, mas o chefe passa', () => {
+  const b = M.nova(save({ lib: { orbQ: true }, perm: { orbQ: 5, orbV: 25 } }), 20); b.onda = b.nvAta = b.nvVid = 3009;   // a torre não atira
+  let mortos = 0, tocou = false; const cheios = new Map();
+  for (let i = 0; i < 60 * 40; i++) {
+    b.hp = 1e30; b.recarga = 1e9; const antes = b.abates; M.passo(b, 1 / 60);
+    for (const e of b.ini) if (e.boss) { if (!cheios.has(e)) cheios.set(e, e.vida); ok.equal(e.vida, cheios.get(e), 'chefe intacto'); if (e.r < b.s.orbPos - 40) tocou = true; }
+    mortos += b.abates - antes;
+  }
+  ok.ok(mortos > 30 && cheios.size > 0 && tocou); ok.ok(b.supTotal > 0);
+});
+test('chefe: personagem próprio, a cada 10 ondas, até 20x o inimigo médio', () => {
+  ok.ok(!D.TIPOS.includes('chefe')); ok.equal(F.vezesChefe(10), 3); ok.equal(F.vezesChefe(200), 20); ok.equal(F.vezesChefe(9000), 20);
+  for (const w of [200, 1000, 7000]) { const p = F.pesos(w), c = F.chefe(w); for (const k of ['vida', 'dano', 'ganho']) ok.ok(Math.abs(c[k] / p.reduce((a, v, i) => a + v / 100 * D.INIMIGOS[D.TIPOS[i]][k], 0) - 20) < 1e-9); }
+  for (const w of [8, 9]) { const b = M.nova(save(), 1); b.onda = w; b.fila.length = 0; b.tOnda = 1e9; M.passo(b, 1 / 60); ok.equal([...b.fila, ...b.ini].filter(q => q.boss && q.tipo === 'chefe').length, w === 9 ? 1 : 0); }
+});
+test('Velocidade do Tiro: o tiro chega antes ao inimigo', () => {
+  const tempo = perm => { const b = M.nova(save({ perm }), 1); while (!b.proj.length) M.passo(b, 1 / 240); const p = b.proj[0], t = b.t; while (!p.fim) M.passo(b, 1 / 240); return b.t - t; };
+  semSorte(() => ok.ok(tempo({ velT: 50 }) < tempo({}) * .35)); ok.equal(M.PORID.velT.ramo, 'ataque');
+});
+test('ondas: duram mais quando têm mais inimigos', () => {
+  ok.equal(F.ondaSeg(1), 10); ok.equal(F.ondaSeg(9000), 16); ok.ok(F.ondaSeg(2000) > F.ondaSeg(500)); ok.equal(D.TORRE.maxCampo, 120);
 });
 test('item no teto de valor não cobra mais', () => {
   const b = M.nova(save({ perm: { critC: 280 } }), 1); b.sup = 1e9;
@@ -110,9 +130,9 @@ test('dificuldade: parte do GDD e cresce mais rápido nas ondas e graus altos', 
 });
 test('inimigos: quanto mais raro, mais forte e mais paga; ondas altas têm poucos e fortes', () => {
   const I = D.INIMIGOS; for (const k of ['eliteTerra', 'eliteVoador', 'colosso']) for (const c of ['comum', 'rapido', 'tanque', 'voador']) ok.ok(I[k].vida > 2 * I[c].vida && I[k].dano > I[c].dano);
-  ok.ok(I.colosso.vida === Math.max(...Object.values(I).map(e => e.vida)));
+  ok.ok(I.colosso.vida === Math.max(...D.TIPOS.map(t => I[t].vida)));
   ok.equal(F.qtd(1), 10); ok.equal(F.qtd(7000), D.TORRE.maxOnda);
-  for (const w of [1, 500, 799, 800, 3000, 9000]) ok.ok(Math.abs(F.qtd(w) * F.forca(w) - (10 + Math.floor(w / 100))) < 1e-9, 'a força total da onda não muda');
+  for (const w of [1, 500, 3999, 4000, 9000]) ok.ok(Math.abs(F.qtd(w) * F.forca(w) - (10 + Math.floor(w / 100))) < 1e-9, 'a força total da onda não muda');
 });
 test('mira: só dispara o necessário, e tiro sem alvo procura outro ou some', () => {
   const b = M.nova(save({ perm: { cad: 60, multiC: 100 }, lib: { multiC: true, multiA: true } }), 1); let disparos = 0;
@@ -124,9 +144,9 @@ test('mira: só dispara o necessário, e tiro sem alvo procura outro ou some', (
   ok.ok(disparos > 50);
 });
 test('campo cheio: não passa do limite, e quem chega se junta aos outros', () => {
-  const b = M.nova(save(), 1); b.s.hp = b.hp = 1e15; b.onda = b.nvAta = b.nvVid = 3000; b.recarga = 1e9;
-  for (let i = 0; i < 60 * 60; i++) { b.hp = 1e15; b.recarga = 1e9; M.passo(b, 1 / 60); ok.ok(b.ini.length <= D.TORRE.maxCampo + 8); }
-  ok.ok(b.ini.some(e => e.k > 2 * F.forca(3000)));
+  const b = M.nova(save(), 1); b.s.hp = b.hp = 1e15; b.onda = b.nvAta = b.nvVid = 6000; b.recarga = 1e9;
+  for (let i = 0; i < 60 * 150; i++) { b.hp = 1e15; b.recarga = 1e9; M.passo(b, 1 / 60); ok.ok(b.ini.filter(e => !e.boss).length <= D.TORRE.maxCampo); }
+  ok.ok(b.ini.some(e => !e.boss && e.k > 2 * F.forca(6000)));
 });
 test('créditos de cada grau são os do grau 1 vezes o multiplicador', () => {
   const s = save({ perm: { mElim: 10, mOnda: 10 } }), feito = g => { const b = M.nova(s, g); b.onda = 121; b.credExtra = 777; return M.extrato(b); }, um = feito(1);
@@ -181,7 +201,7 @@ test('GDD 17 a 19: login de 7 dias, marcos e pacotes', () => {
 
 test('limites: menos níveis, defesa até 99% e melhorias gratuitas até 100% com pesquisa', () => {
   const P = M.PORID;
-  for (const [id, n] of [['critD', 100], ['esp', 100], ['orbV', 50], ['minD', 100], ['minR', 50], ['empF', 50], ['bDin', 100], ['dOnda', 100], ['mElim', 100], ['mOnda', 100]]) { ok.equal(F.nivelMax(P[id]), n, id); ok.equal(F.valor(P[id], n, 50), F.valor(P[id], n, 0)); }
+  for (const [id, n] of [['critD', 100], ['esp', 100], ['orbV', 25], ['velT', 50], ['minD', 100], ['minR', 50], ['empF', 50], ['bDin', 100], ['dOnda', 100], ['mElim', 100], ['mOnda', 100]]) { ok.equal(F.nivelMax(P[id]), n, id); ok.equal(F.valor(P[id], n, 50), F.valor(P[id], n, 0)); }
   for (const id of ['dFis', 'dEne']) ok.equal(F.total(P[id], 9999, 0, 100), .99);
   for (const id of ['gAta', 'gDef', 'gEco']) {
     const u = P[id]; ok.equal(F.total(u, 9999, 0, 0), .5); ok.equal(F.total(u, 9999, 0, 100), 1); ok.ok(F.cheio(u, 9999, 0, 100)); ok.ok(!F.cheio(u, 5, 0, 100), 'comprar ainda ajuda');

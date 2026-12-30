@@ -11,7 +11,14 @@ const DADOS = (() => {
   // vale o mesmo nos dois lugares (o GDD 8 dava 0,5 ao permanente e 1 à partida; 0,8 mantém o ritmo anterior).
   const FORCA_NIVEL = .8;
 
-  const TORRE = { ondaSeg: 8, spawnSeg: 5, raioTorre: 34, folgaSpawn: 110, maxOnda: 18, maxCampo: 45, vidaBase: 1000 };
+  // Pedido do Diego (30/12/2026): ondas mais longas e no máximo cerca de 120 inimigos em campo. A onda começa com ondaSeg
+  // segundos e chega a ondaSegMax quando a quantidade de inimigos chega a maxOnda. spawn = parte da onda em que eles entram.
+  // tiroVel = unidades por segundo com Velocidade do Tiro em 1x. orbeGiro = radianos por segundo com Velocidade do Orbe em 1x.
+  const TORRE = { ondaSeg: 10, ondaSegMax: 16, spawn: .7, raioTorre: 34, folgaSpawn: 110, maxOnda: 50, maxCampo: 120, vidaBase: 1000, tiroVel: 450, orbeGiro: .5 };
+  // Pedido do Diego (30/12/2026): o chefe é um personagem próprio, com cerca de 20x a vida e o ataque do inimigo médio da onda.
+  // Paga na mesma proporção. Os orbes não o atingem, e ele não é empurrado.
+  // Na onda 10 ele começa com 3x e chega aos 20x na onda 200: com 20x direto, quem começa nunca passava da onda 10.
+  const CHEFE = { cada: 10, vezes: 20, inicio: 3, cheio: 200 };
   const ECON = {
     porAbate: 16, porOnda: 40,        // SUPRIMENTOS (AJUSTE)
     // Pedido do Diego (30/12/2026): os suprimentos acompanham a vida dos inimigos, para dar para comprar nas ondas e graus altos.
@@ -49,6 +56,7 @@ const DADOS = (() => {
     regenerador: { nome: 'Regenerador',       vida: 600, dano: 24, vel: 36, ganho: 14, tam: 50, regen: .03 },
     corredor:    { nome: 'Corredor de Prova', vida: 500, dano: 32, vel: 50, ganho: 18, tam: 46, sprint: 1 },
     colosso:     { nome: 'Colosso',           vida: 3000, dano: 70, vel: 22, ganho: 80, tam: 76, armadura: .15, elite: 1 },
+    chefe:       { nome: 'Senhor da Guerra',  vel: 22, tam: 108, elite: 1, chefe: 1 },   // vida, dano e ganho vêm de CHEFE
   };
   // Pedido do Diego (30/12/2026): a partida começa só com Comum e Rápido, e a cada onda a chance passa um pouquinho dos
   // comuns para os raros. Do mais comum ao mais raro: [onda em que aparece, % ao aparecer, % a que tende]. AJUSTE nos valores.
@@ -70,6 +78,8 @@ const DADOS = (() => {
   const UPGRADES = [
     U(A,'dano','Dano',100,'mult',68,E(1.5),INF,'n'),
     U(A,'cad','Velocidade de Ataque',125,'mult',2.2,E(.8),11,'/s'),
+    // Pedido do Diego (30/12/2026), fora do GDD: velocidade com que o tiro sai da torre e chega ao inimigo
+    U(A,'velT','Velocidade do Tiro',120,'mult',1,.075,5,'x'),
     U(A,'critD','Dano Crítico',75,'mult',1.5,E(2)/2,INF,'x'),
     U(A,'critC','Chance de Dano Crítico',150,'soma',.05,E(.05),.75,'%'),
     U(A,'alc','Alcance do Ataque',110,'soma',200,1/FORCA_NIVEL,400,'u'),
@@ -95,10 +105,10 @@ const DADOS = (() => {
     U(D,'roubo','Roubo de Vida',170,'soma',0,E(.02),.25,'%',40000),
     U(D,'empC','Chance de Empurrar',150,'soma',.03,E(.04),.6,'%',32000),
     U(D,'empF','Força do Empurrão',130,'mult',30,E(.5),INF,'u',50000),
-    U(D,'orbV','Velocidade do Orbe',120,'mult',1.2,E(.3),INF,'r',0,'orbQ'),
-    U(D,'orbQ','Quantidade de Orbes',225,'conta',1,1,8,'#',45000),
-    // Pedido do Diego (29/12/2026), fora do GDD. A distância vai até o alcance do ataque (ver recalc em motor.js).
-    U(D,'orbD','Dano do Orbe',140,'mult',1,E(1),INF,'%',0,'orbQ'),
+    U(D,'orbV','Velocidade do Orbe',120,'mult',1,.05,2,'x',0,'orbQ'),
+    U(D,'orbQ','Quantidade de Orbes',225,'conta',1,1,6,'#',45000),
+    // Pedido do Diego (30/12/2026): no máximo 6 orbes, giro até 2x, e o toque elimina o inimigo (menos o chefe). Por isso não há mais Dano do Orbe.
+    // Distância do Orbe também é pedido dele, fora do GDD. Ela vai até o alcance do ataque (ver recalc em motor.js).
     U(D,'orbR','Distância do Orbe',130,'mult',105,E(.3),400,'u',0,'orbQ'),
     U(D,'chq','Onda de Choque',140,'soma',.5,E(.5),INF,'%',50000),
     U(D,'chqF','Frequência da Onda de Choque',150,'tempo',10,E(.5),0,'s',0,'chq'),
@@ -142,7 +152,7 @@ const DADOS = (() => {
   };
   for (const u of UPGRADES) if (POUCOS[u.id]) Object.assign(u, POUCOS[u.id]);
   // Pedido do Diego (30/12/2026): itens que não precisam de 10.000 níveis (hub + partida).
-  const LIMITE = { critD: 100, esp: 100, orbV: 50, minD: 100, minR: 50, empF: 50, bDin: 100, dOnda: 100, mElim: 100, mOnda: 100 };
+  const LIMITE = { critD: 100, esp: 100, velT: 50, orbV: 25, minD: 100, minR: 50, empF: 50, bDin: 100, dOnda: 100, mElim: 100, mOnda: 100 };
   // Defesa em % nunca passa de 99%. As melhorias gratuitas vão até 50% comprando, e a pesquisa soma 0,5 ponto por nível, até 100%.
   for (const u of UPGRADES) {
     if (LIMITE[u.id]) u.niveis = LIMITE[u.id];
@@ -207,7 +217,7 @@ const DADOS = (() => {
     passe: 29.90,
   };
 
-  const TIPOS = Object.keys(INIMIGOS);
+  const TIPOS = Object.keys(INIMIGOS).filter(t => !INIMIGOS[t].chefe);   // os que entram na mistura das ondas
   const F = {
     marcoDia: (i, g) => LOJA.marcos[i][1] * (g >= LOJA.grauDobro ? 2 : 1),
     // próximo dia do login: ultimo = { dia, data }, com datas AAAA-MM-DD. 0 = já recebeu hoje
@@ -231,8 +241,15 @@ const DADOS = (() => {
     // inimigos por onda: param em TORRE.maxOnda, e o que faltaria vira força (vida, dano e prêmio) de cada um, para o jogo não pesar
     qtd: onda => Math.min(TORRE.maxOnda, 10 + Math.floor(onda / 100)),
     forca: onda => (10 + Math.floor(onda / 100)) / F.qtd(onda),
+    ondaSeg: onda => TORRE.ondaSeg + (TORRE.ondaSegMax - TORRE.ondaSeg) * (F.qtd(onda) - 10) / (TORRE.maxOnda - 10),
+    vezesChefe: onda => Math.min(CHEFE.vezes, CHEFE.inicio + (CHEFE.vezes - CHEFE.inicio) * (onda - CHEFE.cada) / (CHEFE.cheio - CHEFE.cada)),
+    // o chefe da onda: vezesChefe vezes a média dos inimigos comuns a raros daquela onda
+    chefe(onda) {
+      const p = F.pesos(onda), vezes = F.vezesChefe(onda), media = k => vezes * p.reduce((a, v, i) => a + v * INIMIGOS[TIPOS[i]][k], 0) / 100;
+      return { ...INIMIGOS.chefe, vida: media('vida'), dano: media('dano'), ganho: media('ganho') };
+    },
     raridade: d => Math.sqrt(d.ganho),   // peso do inimigo nos CRÉDITOS por Eliminação
-    // minas internas: giram devagar em volta da torre (a do orbe começa em 1,2) e, depois de explodir, são refeitas
+    // minas internas: giram devagar em volta da torre (a do orbe começa em 0,5) e, depois de explodir, são refeitas
     minaInt: { dano: n => 20 + 2 * n, raio: n => 90 + 2 * n, vel: n => .12 + .01 * n, refaz: 8, distancia: .55 },
     // % de cada tipo na onda, na ordem de INIMIGOS
     pesos: onda => {
@@ -279,6 +296,6 @@ const DADOS = (() => {
       return Math.min(u.cap, u.b * (1 + u.g * N));
     },
   };
-  return { VERSAO, TORRE, ECON, DIFICULDADE, INIMIGOS, TIPOS, MISTURA, UPGRADES, GERAIS, PESQ, UNID, LOJA, F };
+  return { VERSAO, TORRE, CHEFE, ECON, DIFICULDADE, INIMIGOS, TIPOS, MISTURA, UPGRADES, GERAIS, PESQ, UNID, LOJA, F };
 })();
 if (typeof module !== 'undefined') module.exports = DADOS;
