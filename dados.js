@@ -60,6 +60,7 @@ const DADOS = (() => {
   // N = (nível do hub + níveis comprados na partida) × FORCA_NIVEL. g já inclui ESCALA_GANHO quando E().
   // lib = preço em CRÉDITOS para liberar o item (0 = já começa aberto). Também dá para pagar em DIAMANTES.
   // pai = item que libera este junto. Cada item tem a própria pesquisa, que abre com a liberação.
+  // GRAU_MIN = grau que precisa estar aberto antes de pagar pela liberação (pedido do Diego, 30/12/2026).
   const E = x => x * ESCALA_GANHO / 100;
   const U = (ramo, id, nome, custo, tipo, b, g, cap, f, lib = 0, pai) =>
     ({ ramo, id, nome, custo, tipo, b, g, cap, f, lib, pai });
@@ -125,6 +126,9 @@ const DADOS = (() => {
     U(M,'sAta','Salto de Nível de Ataque do Inimigo',280,'soma',0,E(.2)/2,.5,'%',250000),
     U(M,'sVid','Salto de Nível de Vida do Inimigo',280,'soma',0,E(.2)/2,.5,'%',300000),
   ];
+  // Itens que só podem ser liberados depois de abrir o grau. Os valores são AJUSTE.
+  const GRAU_MIN = { recV: 3, qEsc: 4, recM: 5, muro: 7, recC: 8, muroV: 10, qArm: 12, supC: 15, supD: 20 };
+  for (const u of UPGRADES) u.grau = GRAU_MIN[u.id] || 1;
   const NIVEL_MAX = 10000;
 
   // Pesquisas gerais, sem item permanente. grau = grau que precisa estar aberto (GDD 6.8).

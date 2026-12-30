@@ -110,3 +110,9 @@ test('só existem Suprimentos e Créditos: nenhum item fala em dinheiro ou moeda
   for (const u of Object.values(M.PORID)) ok.doesNotMatch(u.nome, /dinheiro|moeda/i);
   for (const [id, nome] of [['bDin', /Suprimentos/], ['dOnda', /Suprimentos/], ['mElim', /Créditos/], ['mOnda', /Créditos/]]) ok.match(M.PORID[id].nome, nome);
 });
+
+test('supercrítico, quebras, muro e recuperação exigem um grau; o resto não', () => {
+  const g = Object.fromEntries(Object.values(M.PORID).filter(u => u.grau > 1).map(u => [u.id, u.grau]));
+  ok.deepEqual(g, { recV: 3, qEsc: 4, recM: 5, muro: 7, recC: 8, muroV: 10, qArm: 12, supC: 15, supD: 20 });
+  for (const id in g) ok.ok(M.PORID[id].lib > 0 && !M.PORID[id].pai, id);
+});

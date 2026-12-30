@@ -117,6 +117,7 @@ function compra(modo, u) {
 }
 function libera(u, moeda) {              // abre o item no permanente e na pesquisa
   const c = moeda === 'dia' ? F.libDia(u) : u.lib;
+  if (S.grauMax < u.grau) { aviso(`${u.nome} abre no grau ${u.grau}`); return false; }
   if (S[moeda] < c) { aviso(`Faltam ${num(c - S[moeda])} ${moeda === 'dia' ? 'diamantes' : 'créditos'}`); return false; }
   S[moeda] -= c; S.lib[u.id] = true; salvar(true); som('compra'); aviso(u.nome + ' liberado'); return true;
 }
@@ -173,11 +174,17 @@ const precos = () => { for (const b of document.querySelectorAll('[data-lib]')) 
 function trava(u) {
   if (u.pai) return `<div class="up trava"><strong>${CAD}${u.nome}</strong><small>Libera junto com ${MOTOR.PORID[u.pai].nome}</small></div>`;
   const filhos = UPGRADES.filter(x => x.pai === u.id).map(x => x.nome);
-  return `<div class="up trava compra"><strong>${CAD}${u.nome}</strong><div><button data-lib="${u.id}" data-moeda="cred">${num(u.lib)} créditos</button><button data-lib="${u.id}" data-moeda="dia">${num(F.libDia(u))} diamantes</button></div>${filhos.length ? `<small>Abre também ${filhos.join(', ')}</small>` : ''}</div>`;
+  const abre = filhos.length ? `<small>Abre também ${filhos.join(', ')}</small>` : '';
+  if (S.grauMax < u.grau) return `<div class="up trava"><strong>${CAD}${u.nome}</strong><small>Chegue ao grau ${u.grau} para liberar (você está no ${S.grauMax}). Depois custa ${num(u.lib)} créditos ou ${num(F.libDia(u))} diamantes.</small>${abre}</div>`;
+  return `<div class="up trava compra"><strong>${CAD}${u.nome}</strong><div><button data-lib="${u.id}" data-moeda="cred">${num(u.lib)} créditos</button><button data-lib="${u.id}" data-moeda="dia">${num(F.libDia(u))} diamantes</button></div>${abre}</div>`;
+}
+function avisoGrau() {                  // diz o que o novo grau permite liberar
+  const n = UPGRADES.filter(u => u.grau === S.grauMax && u.lib && !S.lib[u.id]).map(u => u.nome);
+  aviso(`Grau ${S.grauMax} aberto: +${ECON.diamantesPorGrau} diamantes` + (n.length ? `. Já pode liberar no hub: ${n.join(', ')}` : ''), n.length > 0);
 }
 function desenhaDesb() {
-  const us = UPGRADES.filter(u => u.lib && !S.lib[u.id]).sort((a, b) => a.lib - b.lib);
-  $('desb-info').textContent = us.length ? `${us.length} itens para liberar, do mais barato ao mais caro. Pague em créditos ou em diamantes: o item abre nos permanentes, na partida e na pesquisa.` : 'Todos os itens estão liberados.';
+  const us = UPGRADES.filter(u => u.lib && !S.lib[u.id]).sort((a, b) => Math.max(a.grau - S.grauMax, 0) - Math.max(b.grau - S.grauMax, 0) || a.lib - b.lib);
+  $('desb-info').textContent = us.length ? `${us.length} itens para liberar, do mais barato ao mais caro. Alguns só abrem quando você chega ao grau indicado. Pague em créditos ou em diamantes: o item abre nos permanentes, na partida e na pesquisa.` : 'Todos os itens estão liberados.';
   $('l-desb').innerHTML = us.map(trava).join(''); precos();
 }
 function efeitoP(u) {                   // o que a pesquisa do item já dá e o que o próximo nível dá
@@ -296,7 +303,7 @@ function mudouOnda() {
   ondaVista = B.onda; $('h-onda').textContent = 'Onda ' + nf.format(B.onda);
   const p = F.pesos(B.onda + 1), soma = p.reduce((a, c) => a + c, 0); $('prox').lastElementChild.innerHTML = DADOS.TIPOS.map((t, i) => [t, p[i]]).filter(x => x[1]).map(([t, v]) => `<span><img src="arte/${t}.svg" alt="">${INIMIGOS[t].nome}<b>${Math.round(v / soma * 100)}%</b></span>`).join('') + ((B.onda + 1) % 10 ? '' : '<span>Mais um chefe</span>');
   if (B.onda % 10 === 0) aviso('Chefe nesta onda!');
-  if (B.onda >= ECON.ondaDesbloqueio && B.grau === S.grauMax && S.grauMax < 50) { S.grauMax++; S.dia += ECON.diamantesPorGrau; aviso(`Grau ${S.grauMax} aberto: +${ECON.diamantesPorGrau} diamantes`); }
+  if (B.onda >= ECON.ondaDesbloqueio && B.grau === S.grauMax && S.grauMax < 50) { S.grauMax++; S.dia += ECON.diamantesPorGrau; avisoGrau(); }
   S.pend = { onda: B.onda, grau: B.grau, cred: MOTOR.creditos(B) }; salvar();
 }
 function hudQuadro() {
@@ -377,7 +384,7 @@ $('c-teste').onchange = e => { S.teste = e.target.checked; $('teste').hidden = !
 $('t-cred').onclick = () => { S.cred += 1e5; salvar(); tudo(); };
 $('t-dia').onclick = () => { S.dia += 1000; salvar(); tudo(); };
 $('t-pesq').onclick = () => { if (!S.ativas.length) return aviso('Nenhuma pesquisa em andamento'); for (const a of S.ativas) S.pesq[a.id] = Math.min(maxP(a.id), nivelP(a.id) + (conta(a.id) ? 1 : 10)); S.ativas = S.ativas.filter(a => nivelP(a.id) < maxP(a.id)); salvar(); tudo(); aviso('Pesquisas adiantadas'); };
-$('t-grau').onclick = () => { if (S.grauMax < 50) { S.grauMax++; S.dia += ECON.diamantesPorGrau; salvar(); tudo(); aviso(`Grau ${S.grauMax} aberto`); } };
+$('t-grau').onclick = () => { if (S.grauMax < 50) { S.grauMax++; S.dia += ECON.diamantesPorGrau; salvar(); tudo(); avisoGrau(); } };
 $('b-zerar').onclick = e => { if (e.target.textContent !== 'Tocar de novo para apagar tudo') { e.target.textContent = 'Tocar de novo para apagar tudo'; return; } for (const k in S) delete S[k]; Object.assign(S, novoSave()); salvar(true); $('d-aj').close(); tudo(); aviso('Progresso apagado'); };
 
 resgatar(); tickPesquisa(); tudo(); requestAnimationFrame(laco); ligarNuvem();
