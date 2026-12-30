@@ -60,3 +60,7 @@ Ainda não tem: cartas, módulos, relíquias, armas definitivas, cosméticos, mi
 - **Velocidade do Tiro.** Item novo de ataque, aberto desde o início, de 1x até 5x com pesquisa (`tiroVel`).
 - **Telas.** O hub mostra uma tela por vez: Início (grau, recorde e Iniciar partida), Permanentes, Pesquisa, Liberar e Loja. No celular as telas trocam pela barra de baixo, e no computador pela de cima. A torre e os inimigos só aparecem dentro da partida. O portão do início é `arte/portao.svg`.
 - **Ataques.** `tiro*.svg` é o projétil e `golpe*.svg` é o impacto, cada um em versão normal, `-critico` e `-super`.
+
+## App Android de teste
+
+`android/` tem uma casca simples em Java que abre o jogo dentro do aparelho, sem internet e sem permissões. `android/montar.sh <versão> <chave.jks> <senha> <saida.apk>` gera o APK. A chave de assinatura não fica no repositório: é preciso usar sempre a mesma, com uma versão maior, para atualizar o app sem perder o progresso. O progresso passa do navegador para o app em Ajustes, Levar o progresso para outro aparelho.

@@ -489,7 +489,7 @@ setInterval(() => {
 addEventListener('keydown', e => { if (B && e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('b-pausa').click(); } });
 
 /* ---------- ajustes ---------- */
-$('b-ajustes').onclick = () => { $('c-som').checked = S.som; $('c-teste').checked = S.teste; $('teste').hidden = !S.teste; $('b-zerar').textContent = 'Apagar meu progresso'; $('d-aj').showModal(); };
+$('b-ajustes').onclick = () => { $('levar').open = false; $('lv-cod').value = ''; $('lv-cod').oninput(); delete $('lv-usar').dataset.certo; $('c-som').checked = S.som; $('c-teste').checked = S.teste; $('teste').hidden = !S.teste; $('b-zerar').textContent = 'Apagar meu progresso'; $('d-aj').showModal(); };
 $('aj-ok').onclick = () => $('d-aj').close();
 $('c-som').onchange = e => { S.som = e.target.checked; salvar(); };
 $('c-teste').onchange = e => { S.teste = e.target.checked; $('teste').hidden = !S.teste; salvar(); if (!B) desenhaAba(); };
@@ -497,6 +497,26 @@ $('t-cred').onclick = () => { S.cred += 1e5; salvar(); tudo(); };
 $('t-dia').onclick = () => { S.dia += 1000; salvar(); tudo(); };
 $('t-pesq').onclick = () => { if (!S.ativas.length) return aviso('Nenhuma pesquisa em andamento'); for (const a of S.ativas) S.pesq[a.id] = Math.min(maxP(a.id), nivelP(a.id) + (conta(a.id) ? 1 : 10)); S.ativas = S.ativas.filter(a => nivelP(a.id) < maxP(a.id)); salvar(); tudo(); aviso('Pesquisas adiantadas'); };
 $('t-grau').onclick = () => { if (S.grauMax < 50) { S.grauMax++; S.dia += ECON.diamantesPorGrau; salvar(); tudo(); avisoGrau(); } };
+// leva o progresso de um aparelho para outro (por exemplo, do navegador para o app Android), como texto
+$('lv-gerar').onclick = async () => {
+  const c = $('lv-cod'); c.value = 'IT1:' + btoa(JSON.stringify(S)); c.select(); let ok = false;
+  try { await navigator.clipboard.writeText(c.value); ok = true; } catch (e) { try { ok = document.execCommand('copy'); } catch (e) {} }
+  $('lv-gerar').textContent = ok ? 'Código copiado' : 'Copie o código do campo acima';
+};
+$('lv-usar').onclick = e => {
+  const n = lerCodigo($('lv-cod').value); if (!n) { e.target.textContent = 'Código inválido, confira se copiou inteiro'; return; }
+  if (e.target.dataset.certo !== $('lv-cod').value) { e.target.dataset.certo = $('lv-cod').value; e.target.textContent = `Grau ${n.grauMax}, ${num(n.cred)} créditos. Tocar de novo substitui o progresso deste aparelho`; return; }
+  for (const k in S) delete S[k]; Object.assign(S, n); salvar(true); $('lv-cod').value = ''; $('d-aj').close(); tudo(); aviso('Progresso recebido');
+};
+$('lv-cod').oninput = () => { $('lv-usar').textContent = 'Usar este código'; $('lv-gerar').textContent = 'Gerar código e copiar'; };
+function lerCodigo(t) {
+  try {
+    const m = /^IT1:([A-Za-z0-9+/=]+)$/.exec(t.replace(/\s/g, '')), s = JSON.parse(atob(m[1])), ob = x => x && typeof x === 'object' && !Array.isArray(x);
+    if (![s.v, s.cred, s.dia, s.grau, s.grauMax, s.slots].every(Number.isFinite) || ![s.perm, s.pesq, s.lib].every(ob) || !Array.isArray(s.ativas) || s.grauMax < 1 || s.grauMax > 50) return null;
+    for (const o of [s.perm, s.pesq]) for (const k in o) if (!Number.isFinite(o[k])) return null;
+    return migrar(Object.assign(novoSave(), s, { pend: null }));
+  } catch (e) { return null; }
+}
 $('b-zerar').onclick = e => { if (e.target.textContent !== 'Tocar de novo para apagar tudo') { e.target.textContent = 'Tocar de novo para apagar tudo'; return; } for (const k in S) delete S[k]; Object.assign(S, novoSave()); salvar(true); $('d-aj').close(); tudo(); aviso('Progresso apagado'); };
 
 resgatar(); marcosAntigos(); tickPesquisa(); tudo(); requestAnimationFrame(laco); ligarNuvem();
