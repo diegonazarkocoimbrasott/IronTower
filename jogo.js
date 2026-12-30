@@ -128,7 +128,7 @@ function plano(modo, u) {              // quanto a compra leva e quanto custa
   const outro = u.tipo !== 'conta' ? 0 : nivelP(u.id) + (modo === 'bat' ? S.perm[u.id] || 0 : S.ativas.some(a => a.id === u.id) ? 1 : 0);   // unidades já usadas do total
   const teto = u.tipo === 'conta' ? F.nivelMax(u) - outro : nivelTeto(u, modo), k = modo === 'perm' ? desconto() : 1, quer = qtd[modo];
   let n = n0, tot = 0;
-  while (n < teto && n - n0 < (quer || 500)) { const c = (modo === 'perm' ? F.custo(u, n + (u.tipo === 'conta' ? outro : 0), 'perm') : F.custo(u, (B.pagos[u.id] || 0) + n - n0)) * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
+  while (n < teto && n - n0 < (quer || 500)) { const c = (modo === 'perm' ? F.custo(u, n + (u.tipo === 'conta' ? outro : 0), 'perm') : F.custo(u, MOTOR.degrau(B, u) + n - n0)) * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
   return { n0, qtd: n - n0, tot, teto: Math.max(teto, n0), max: n0 >= teto, pode: n > n0 && tot <= caixa };
 }
 function compra(modo, u) {
@@ -411,7 +411,7 @@ function desenha() {
   // mina interna: apagada enquanto está sendo refeita
   for (const m of B.internas) if (ARTE['mina-interna'] && m.x != null) { cx.globalAlpha = m.volta > 0 ? .25 : 1; cx.drawImage(ARTE['mina-interna'], m.x - 25, m.y - 25, 50, 50); cx.globalAlpha = 1; }
   if (B.muro > 0) { cx.lineWidth = 8; cx.strokeStyle = '#1d1311'; circ(0, 0, 66); cx.stroke(); cx.lineWidth = 4; cx.strokeStyle = '#c9d3d6'; circ(0, 0, 66); cx.stroke(); }
-  const ini = [...B.ini].sort((a, b) => a.y - b.y); let torre = false;
+  const ini = [...B.ini].sort((a, b) => a.y - b.y), leve = ini.length > 24; let torre = false;   // campo cheio: o número da vida só aparece nos feridos e nos chefes
   const dTorre = () => { torre = true; if (ARTE.torre) cx.drawImage(ARTE.torre, -40, -60, 80, 100);
     if (ARTE.canhao) { const rec = Math.max(0, 1 - (B.t - (B.tiro ?? -9)) / .1) * 5; cx.save(); cx.translate(0, -44); cx.rotate(B.mira); cx.drawImage(ARTE.canhao, -30 - rec, -32, 64, 64); cx.restore(); } };
   for (const e of ini) {
@@ -426,7 +426,7 @@ function desenha() {
     const p = e.vida / e.max, L = T * .8, y = e.y - T * .62 + (e.d.voa ? -12 : 0);
     cx.fillStyle = '#1d1311'; cx.fillRect(e.x - L / 2 - 1.5, y - 1.5, L + 3, 7); cx.fillStyle = p > .6 ? '#7ccf5a' : p > .3 ? '#ffc23c' : '#ff5a3c'; cx.fillRect(e.x - L / 2, y, L * p, 4);
     if (e.escudo > 0) { cx.fillStyle = '#c9e6f2'; cx.fillRect(e.x - L / 2, y - 4, L * e.escudo / e.escMax, 3); }
-    texto(curto(e.vida), e.x, y - 5, Math.max(11, 10 / k), '#fbeedd'); cx.globalAlpha = 1;
+    if (!leve || e.boss || p < 1) texto(curto(e.vida), e.x, y - 5, Math.max(11, 10 / k), '#fbeedd'); cx.globalAlpha = 1;
   }
   if (!torre) dTorre();
   if (B.s.tem('orbQ')) for (let i = 0; i < B.s.orbQ; i++) { const a = B.orbAng + i * Math.PI * 2 / B.s.orbQ; cx.fillStyle = '#1d1311'; circ(Math.cos(a) * B.s.orbPos, Math.sin(a) * B.s.orbPos, 11); cx.fill(); cx.fillStyle = '#6fd3da'; circ(Math.cos(a) * B.s.orbPos, Math.sin(a) * B.s.orbPos, 8); cx.fill(); }

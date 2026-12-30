@@ -11,14 +11,15 @@ const DADOS = (() => {
   // vale o mesmo nos dois lugares (o GDD 8 dava 0,5 ao permanente e 1 à partida; 0,8 mantém o ritmo anterior).
   const FORCA_NIVEL = .8;
 
-  const TORRE = { ondaSeg: 8, spawnSeg: 5, raioTorre: 34, folgaSpawn: 110, vidaBase: 1000 };
+  const TORRE = { ondaSeg: 8, spawnSeg: 5, raioTorre: 34, folgaSpawn: 110, maxOnda: 18, maxCampo: 45, vidaBase: 1000 };
   const ECON = {
     porAbate: 16, porOnda: 40,        // SUPRIMENTOS (AJUSTE)
     // Pedido do Diego (30/12/2026): os suprimentos acompanham a vida dos inimigos, para dar para comprar nas ondas e graus altos.
     // São expoentes: supGrau sobre o fator do grau, supOnda sobre o crescimento da vida por onda. 0 = sem efeito.
-    supGrau: .6, supOnda: 2,
+    supGrau: .6, supOnda: 3,
     creditoPorOnda: 20,               // basePartida = 20 × onda (AJUSTE, ver GDD 7.1)
     porGrau: .8, porGrauAlto: 1.2, grauAlto: 10, // fator do grau (créditos, vida e ataque dos inimigos): +0,8x por grau, e +1,2x do grau 10 em diante
+    pesoGratis: 1,                    // na partida os níveis grátis também encarecem: 10 valem 2 compras, 100 valem 9, 1.000 valem 31 (AJUSTE). 0 = não contam
     curvaPart: 1.12,                  // na partida o preço começa no do nível 1 e sobe 12% por compra (AJUSTE, era 18%)
     curva: 1.18,                      // GDD 8.5
     creditoAbate: 2, creditoOnda: 40, // CRÉDITOS extras de Créditos por Eliminação e por Onda, com 100% (AJUSTE)
@@ -28,33 +29,33 @@ const DADOS = (() => {
 
   // DIFICULDADE extra, além das fórmulas do GDD 3.1 e 6.1. O documento pede escalonamento exponencial (1.4), mas as
   // fórmulas são lineares: no grau 11 a partida quase não acabava. 1 = sem efeito.
-  // vidaOnda e danoOnda multiplicam a cada onda (1,008 = 2,2x na onda 100, 10,9x na 300).
+  // vidaOnda e danoOnda multiplicam a cada onda (1,01 = 2,7x na onda 100, 19,8x na 300).
   // O efeito começa fraco no grau 1 (partidas de milhares de ondas) e cresce até 100% no grau 25 (inicio e grauCheio).
   // Assim o grau pesa de dois jeitos: fator do grau em vida, ataque e créditos (porGrau e porGrauAlto) e ondas que apertam mais rápido.
-  const DIFICULDADE = { vidaLinha: .17, danoLinha: .12, vidaOnda: 1.008, danoOnda: 1.006, inicio: .18, grauCheio: 25 };
+  const DIFICULDADE = { vidaLinha: .17, danoLinha: .12, vidaOnda: 1.01, danoOnda: 1.0075, inicio: .08, grauCheio: 25 };
 
-  // ganho = SUPRIMENTOS conforme a raridade (pedido do Diego, 30/12/2026).
+  // Pedido do Diego (30/12/2026): do Tanque ao Colosso, vida e dano são maiores que no GDD, e ganho (SUPRIMENTOS e bônus) segue a raridade.
   // GDD 3.3 e 5.2. vel em unidades por segundo. arte = arquivo em arte/
   const INIMIGOS = {
-    comum:       { nome: 'Comum',             vida: 100, dano: 10, vel: 36, ganho: 1.0, tam: 46 },
+    comum:       { nome: 'Comum',             vida: 100, dano: 10, vel: 36, ganho: 1, tam: 46 },
     rapido:      { nome: 'Rápido',            vida: 60,  dano: 6,  vel: 62, ganho: 1.2, tam: 42 },
-    tanque:      { nome: 'Tanque',            vida: 300, dano: 15, vel: 23, ganho: 2.0, tam: 58, armadura: .15 },
-    voador:      { nome: 'Voador',            vida: 120, dano: 12, vel: 56, ganho: 2.5, tam: 46, voa: 1 },
-    voadorPesado:{ nome: 'Voador Pesado',     vida: 260, dano: 18, vel: 44, ganho: 5.0, tam: 60, voa: 1 },
-    escudeiro:   { nome: 'Escudeiro',         vida: 160, dano: 12, vel: 36, ganho: 3.0, tam: 50, escudo: .5 },
-    blindado:    { nome: 'Blindado',          vida: 200, dano: 14, vel: 36, ganho: 4.0, tam: 52, armadura: .3 },
-    eliteTerra:  { nome: 'Elite Terrestre',   vida: 400, dano: 25, vel: 34, ganho: 10, tam: 62, armadura: .15, elite: 1 },
-    eliteVoador: { nome: 'Elite Voador',      vida: 450, dano: 28, vel: 54, ganho: 13, tam: 64, voa: 1, esquiva: .2, elite: 1 },
-    regenerador: { nome: 'Regenerador',       vida: 220, dano: 12, vel: 36, ganho: 6.0, tam: 50, regen: .03 },
-    corredor:    { nome: 'Corredor de Prova', vida: 150, dano: 20, vel: 50, ganho: 7.0, tam: 46, sprint: 1 },
-    colosso:     { nome: 'Colosso',           vida: 600, dano: 30, vel: 22, ganho: 25, tam: 76, armadura: .15, elite: 1 },
+    tanque:      { nome: 'Tanque',            vida: 450, dano: 20, vel: 23, ganho: 3, tam: 58, armadura: .15 },
+    voador:      { nome: 'Voador',            vida: 200, dano: 16, vel: 56, ganho: 4, tam: 46, voa: 1 },
+    voadorPesado:{ nome: 'Voador Pesado',     vida: 650, dano: 28, vel: 44, ganho: 11, tam: 60, voa: 1 },
+    escudeiro:   { nome: 'Escudeiro',         vida: 320, dano: 18, vel: 36, ganho: 6, tam: 50, escudo: .5 },
+    blindado:    { nome: 'Blindado',          vida: 450, dano: 22, vel: 36, ganho: 8, tam: 52, armadura: .3 },
+    eliteTerra:  { nome: 'Elite Terrestre',   vida: 1200, dano: 45, vel: 34, ganho: 28, tam: 62, armadura: .15, elite: 1 },
+    eliteVoador: { nome: 'Elite Voador',      vida: 1400, dano: 50, vel: 54, ganho: 36, tam: 64, voa: 1, esquiva: .2, elite: 1 },
+    regenerador: { nome: 'Regenerador',       vida: 600, dano: 24, vel: 36, ganho: 14, tam: 50, regen: .03 },
+    corredor:    { nome: 'Corredor de Prova', vida: 500, dano: 32, vel: 50, ganho: 18, tam: 46, sprint: 1 },
+    colosso:     { nome: 'Colosso',           vida: 3000, dano: 70, vel: 22, ganho: 80, tam: 76, armadura: .15, elite: 1 },
   };
   // Pedido do Diego (30/12/2026): a partida começa só com Comum e Rápido, e a cada onda a chance passa um pouquinho dos
   // comuns para os raros. Do mais comum ao mais raro: [onda em que aparece, % ao aparecer, % a que tende]. AJUSTE nos valores.
   // O Comum fica com o que sobra. ritmo = ondas até o tipo chegar à metade do caminho.
   const MISTURA = {
     rapido: [1, 15, 6], tanque: [25, .5, 9], voador: [50, .5, 8], escudeiro: [100, .5, 9], blindado: [200, .5, 10], voadorPesado: [300, .5, 9],
-    regenerador: [450, .5, 9], corredor: [650, .5, 9], eliteTerra: [900, .5, 9], eliteVoador: [1300, .5, 9], colosso: [2000, .5, 9], ritmo: 600,
+    regenerador: [450, .5, 9], corredor: [650, .5, 9], eliteTerra: [900, .5, 9], eliteVoador: [1300, .5, 9], colosso: [2000, .5, 9], ritmo: 600, fimComum: 5000,
   };
 
   // tipo: mult = b×(1+g×N) | soma = b+g×N | conta = b+níveis | tempo = b÷(1+g×N)
@@ -227,7 +228,10 @@ const DADOS = (() => {
     creditoGrau: g => F.fatorGrau(g),
     descontoGrau: g => g < 30 ? 0 : Math.min(.2, (g - 29) * .01),
     creditos: (onda, g) => ECON.creditoPorOnda * onda * (1 + .02 * onda) * F.creditoGrau(g),
-    qtd: onda => 10 + Math.floor(onda / 100),
+    // inimigos por onda: param em TORRE.maxOnda, e o que faltaria vira força (vida, dano e prêmio) de cada um, para o jogo não pesar
+    qtd: onda => Math.min(TORRE.maxOnda, 10 + Math.floor(onda / 100)),
+    forca: onda => (10 + Math.floor(onda / 100)) / F.qtd(onda),
+    raridade: d => Math.sqrt(d.ganho),   // peso do inimigo nos CRÉDITOS por Eliminação
     // minas internas: giram devagar em volta da torre (a do orbe começa em 1,2) e, depois de explodir, são refeitas
     minaInt: { dano: n => 20 + 2 * n, raio: n => 90 + 2 * n, vel: n => .12 + .01 * n, refaz: 8, distancia: .55 },
     // % de cada tipo na onda, na ordem de INIMIGOS
@@ -236,7 +240,9 @@ const DADOS = (() => {
         const m = MISTURA[t]; if (!m || onda < m[0]) return 0;
         const x = onda - m[0]; return m[1] + (m[2] - m[1]) * x / (x + MISTURA.ritmo);
       });
-      p[0] = 100 - p.reduce((a, c) => a + c, 0); return p;
+      // o Comum fica com o resto e some na onda 5.000; o que ele perde vai para os outros, na proporção de cada um
+      const resto = 100 - p.reduce((a, c) => a + c, 0), comum = resto * Math.max(0, 1 - (onda - 1) / (MISTURA.fimComum - 1));
+      return p.map((v, i) => i ? v * (100 - comum) / (100 - resto) : comum);
     },
     // suprimentos por inimigo: sobem com o fator do grau e com o crescimento da vida por onda (sem contar a parte linear)
     supInimigo: (onda, g) => Math.pow(F.fatorGrau(g), ECON.supGrau) * Math.pow(DIFICULDADE.vidaOnda, onda * F.pesoGrau(g) * ECON.supOnda),

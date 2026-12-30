@@ -13,8 +13,9 @@ test('GDD 8: 17 + 21 + 12 parâmetros, mais 2 de orbes', () => {
 test('mistura: começa só com Comum e Rápido, muda pouco a cada onda e o Colosso surge na 2.000', () => {
   const T = D.TIPOS, em = (w, t) => F.pesos(w)[T.indexOf(t)];
   ok.deepEqual(T.filter(t => em(1, t) > 0), ['comum', 'rapido']);
-  ok.equal(em(1999, 'colosso'), 0); ok.equal(em(2000, 'colosso'), .5);
-  for (let w = 1; w < 10000; w++) { const a = F.pesos(w), b = F.pesos(w + 1); ok.ok(Math.abs(b.reduce((x, y) => x + y, 0) - 100) < 1e-6); ok.ok(b[0] > 0 && (w < 100 || b[0] < a[0]), 'Comum só diminui'); b.forEach((v, k) => ok.ok(Math.abs(v - a[k]) < .7)); }
+  ok.equal(em(1999, 'colosso'), 0); ok.ok(em(2000, 'colosso') > .4 && em(2000, 'colosso') < .7);
+  ok.ok(em(4999, 'comum') > 0); ok.equal(em(5000, 'comum'), 0); ok.equal(em(9000, 'comum'), 0);
+  for (let w = 1; w < 10000; w++) { const a = F.pesos(w), b = F.pesos(w + 1); ok.ok(Math.abs(b.reduce((x, y) => x + y, 0) - 100) < 1e-6); ok.ok(b[0] <= a[0] + .01, 'Comum só diminui'); b.forEach((v, k) => ok.ok(Math.abs(v - a[k]) < .7)); }
   ok.ok(em(10000, 'colosso') > em(2500, 'colosso'));
 });
 test('suprimentos: quanto mais raro, mais paga, e acompanham a vida dos inimigos', () => {
@@ -104,12 +105,28 @@ test('dificuldade: parte do GDD e cresce mais rápido nas ondas e graus altos', 
   const extra = (w, g) => F.vidaInimigo(w, g) / ((1 + D.DIFICULDADE.vidaLinha * w) * F.vidaGrau(g));
   ok.ok(extra(1, 1) < 1.01); ok.ok(extra(100, 1) < 1.25, 'suave no grau 1');
   for (let g = 1; g < 25; g++) ok.ok(extra(100, g + 1) > extra(100, g), 'cada grau aperta mais');
-  ok.equal(extra(100, 25).toFixed(2), '2.22'); ok.equal(extra(300, 25).toFixed(2), '10.92'); ok.equal(extra(100, 50).toFixed(2), '2.22');
+  ok.equal(extra(100, 25).toFixed(2), '2.70'); ok.equal(extra(300, 25).toFixed(2), '19.79'); ok.equal(extra(100, 50).toFixed(2), '2.70');
   for (let w = 1; w < 1000; w++) ok.ok(F.vidaInimigo(w + 1, 11) > F.vidaInimigo(w, 11) && F.danoInimigo(w + 1, 11) > F.danoInimigo(w, 11));
 });
-test('GDD 5.2: vida e dano de cada inimigo', () => {
-  const t = Object.values(D.INIMIGOS).map(e => [e.vida / 100, e.dano / 10]);
-  ok.deepEqual(t, [[1, 1], [.6, .6], [3, 1.5], [1.2, 1.2], [2.6, 1.8], [1.6, 1.2], [2, 1.4], [4, 2.5], [4.5, 2.8], [2.2, 1.2], [1.5, 2], [6, 3]]);
+test('inimigos: quanto mais raro, mais forte e mais paga; ondas altas têm poucos e fortes', () => {
+  const I = D.INIMIGOS; for (const k of ['eliteTerra', 'eliteVoador', 'colosso']) for (const c of ['comum', 'rapido', 'tanque', 'voador']) ok.ok(I[k].vida > 2 * I[c].vida && I[k].dano > I[c].dano);
+  ok.ok(I.colosso.vida === Math.max(...Object.values(I).map(e => e.vida)));
+  ok.equal(F.qtd(1), 10); ok.equal(F.qtd(7000), D.TORRE.maxOnda);
+  for (const w of [1, 500, 799, 800, 3000, 9000]) ok.ok(Math.abs(F.qtd(w) * F.forca(w) - (10 + Math.floor(w / 100))) < 1e-9, 'a força total da onda não muda');
+});
+test('mira: só dispara o necessário, e tiro sem alvo procura outro ou some', () => {
+  const b = M.nova(save({ perm: { cad: 60, multiC: 100 }, lib: { multiC: true, multiA: true } }), 1); let disparos = 0;
+  for (let i = 0; i < 6000 && !b.fim; i++) {
+    const antes = new Set(b.proj); M.passo(b, 1 / 60);
+    for (const p of b.proj) if (!antes.has(p)) { disparos++; const e = p.alvo; ok.ok(e.previsto - p.prev < e.vida + e.escudo + 1e-6, 'atirou em quem já ia morrer'); }
+    for (const p of b.proj) ok.ok(p.alvo.vida > 0 || b.t > 0);
+  }
+  ok.ok(disparos > 50);
+});
+test('campo cheio: não passa do limite, e quem chega se junta aos outros', () => {
+  const b = M.nova(save(), 1); b.s.hp = b.hp = 1e15; b.onda = b.nvAta = b.nvVid = 3000; b.recarga = 1e9;
+  for (let i = 0; i < 60 * 60; i++) { b.hp = 1e15; b.recarga = 1e9; M.passo(b, 1 / 60); ok.ok(b.ini.length <= D.TORRE.maxCampo + 8); }
+  ok.ok(b.ini.some(e => e.k > 2 * F.forca(3000)));
 });
 test('créditos de cada grau são os do grau 1 vezes o multiplicador', () => {
   const s = save({ perm: { mElim: 10, mOnda: 10 } }), feito = g => { const b = M.nova(s, g); b.onda = 121; b.credExtra = 777; return M.extrato(b); }, um = feito(1);
@@ -181,9 +198,9 @@ test('minas: normais além do campo de tiro, internas móveis e só com pesquisa
   const c = M.nova(save(), 1); for (let i = 0; i < 60; i++) M.passo(c, 1 / 60); ok.equal(c.internas.length, 0);
 });
 
-test('melhoria grátis não encarece as compras da partida', () => {
+test('melhoria grátis encarece menos que uma compra', () => {
   const b = M.nova(save({ perm: { gAta: 5000 }, pesq: { gAta: 100 } }), 1); b.s.hp = b.hp = 1e12; const o = b.onda;
   while (b.onda < o + 80) { b.ini.length = 0; b.fila.length = 0; M.passo(b, 1 / 10); }
   const id = Object.keys(b.part).find(k => k !== 'cad' && M.PORID[k].ramo === 'ataque' && b.part[k] > 2), u = M.PORID[id], n = b.part[id];
-  ok.equal(M.custo(b, u), F.custo(u, 0)); b.sup = 1e12; ok.ok(M.comprar(b, u)); ok.equal(b.part[id], n + 1); ok.equal(M.custo(b, u), F.custo(u, 1));
+  const c = M.custo(b, u); ok.ok(c > F.custo(u, 0) && c < F.custo(u, n)); b.sup = 1e12; ok.ok(M.comprar(b, u)); ok.equal(b.part[id], n + 1); ok.ok(Math.abs(M.custo(b, u) / c - D.ECON.curvaPart) < 1e-6);
 });

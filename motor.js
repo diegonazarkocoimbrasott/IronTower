@@ -29,8 +29,9 @@ const MOTOR = (() => {
   }
   // níveis (ou unidades) que o item já traz do hub para a partida
   const doHub = (save, u) => (save.perm[u.id] || 0) + (u.tipo === 'conta' ? (save.pesq || {})[u.id] || 0 : 0);
-  // só as compras pagas encarecem o item: nível ganho de graça não conta no preço
-  function custo(b, u) { return F.custo(u, b.pagos[u.id] || 0); }
+  // o preço sobe a cada compra e também, bem menos, a cada nível ganho de graça (raiz quadrada, para as compras seguirem possíveis nas ondas altas)
+  const degrau = (b, u) => { const p = b.pagos[u.id] || 0; return u.tipo === 'conta' ? p : p + ECON.pesoGratis * (Math.sqrt(1 + Math.max(0, (b.part[u.id] || 0) - p)) - 1); };
+  function custo(b, u) { return F.custo(u, degrau(b, u)); }
   // item que já chegou ao teto de valor não pode mais ser comprado
   const noTeto = (b, u) => u.id === 'orbR' ? b.s.orbR >= b.s.alc - 1e-9 : F.cheio(u, b.save.perm[u.id] || 0, b.part[u.id] || 0, (b.save.pesq || {})[u.id] || 0);
   function comprar(b, u) {
@@ -55,7 +56,7 @@ const MOTOR = (() => {
     for (let i = 0; i < p.length; i++) if ((r -= p[i]) < 0) return TIPOS[i];
     return 'comum';
   }
-  function chefe(onda) { return onda < 50 ? 'eliteTerra' : onda < 100 ? 'eliteVoador' : ['eliteTerra', 'eliteVoador', 'colosso'][(onda / 10) % (onda < 2000 ? 2 : 3)];  }
+  function chefe(onda) { return onda < 200 ? 'tanque' : onda < 900 ? 'blindado' : ['eliteTerra', 'eliteVoador', 'colosso'][(onda / 10) % (onda < 2000 ? 2 : 3)];  }
   function proximaOnda(b) {
     if (b.onda > 0) {                       // onda superada
       ganhar(b, ECON.porOnda * F.supInimigo(b.onda, b.grau) * (1 + b.s.dOnda));
@@ -74,20 +75,24 @@ const MOTOR = (() => {
   }
   function nasce(b, q) {
     const d = INIMIGOS[q.tipo], a = Math.random() * Math.PI * 2, r = b.s.alc + TORRE.folgaSpawn;
-    const vida = d.vida * F.vidaInimigo(q.vid, b.grau);
+    const k = F.forca(q.onda), vida = d.vida * k * F.vidaInimigo(q.vid, b.grau);
+    if (b.ini.length >= TORRE.maxCampo && !q.boss) {   // campo cheio: o recém-chegado se junta a um igual (ou a qualquer um), que fica mais forte e paga pelos dois
+      const vivos = b.ini.filter(e => e.vida > 0 && !e.pago), o = vivos.find(e => e.tipo === q.tipo) || vivos[0];
+      if (o) { o.vida += vida; o.max += vida; o.dano += d.dano * k * F.danoInimigo(q.ata, b.grau); o.sup += k * F.supInimigo(q.onda, b.grau) * d.ganho / o.d.ganho; o.k += k; b.abates++; return; }
+    }
     b.ini.push({ id: b.id++, tipo: q.tipo, d, boss: q.boss, x: Math.cos(a) * r, y: Math.sin(a) * r, r, vida, max: vida,
-      escudo: d.escudo ? vida * d.escudo : 0, escMax: d.escudo ? vida * d.escudo : 0, sup: F.supInimigo(q.onda, b.grau),
-      dano: d.dano * F.danoInimigo(q.ata, b.grau), t: Math.random() * 3, golpe: 0, pago: false, previsto: 0, orb: 0, hit: 0, idade: 0 });
+      escudo: d.escudo ? vida * d.escudo : 0, escMax: d.escudo ? vida * d.escudo : 0, sup: k * F.supInimigo(q.onda, b.grau), k,
+      dano: d.dano * k * F.danoInimigo(q.ata, b.grau), t: Math.random() * 3, golpe: 0, emp: 0, pago: false, previsto: 0, orb: 0, hit: 0, idade: 0 });
   }
   function ganhar(b, v) { b.sup += v; b.supTotal += v; }
   function pagar(b, e) {
     if (e.pago) return; e.pago = true; b.abates++;
     const v = ECON.porAbate * e.d.ganho * e.sup * (1 + b.s.bDin);
     ganhar(b, v);
-    b.credExtra += ECON.creditoAbate * b.s.mElim;
+    b.credExtra += ECON.creditoAbate * e.k * F.raridade(e.d) * b.s.mElim;
   }
   function curar(b, v) { b.hp = Math.min(b.s.hp, b.hp + v); }
-  function fx(b, o) { if (b.fx.length < 160) b.fx.push(Object.assign({ t: 0, d: .5 }, o)); }
+  function fx(b, o) { if (b.fx.length < (o.k === 'num' || o.k === 'golpe' ? 40 : 70)) b.fx.push(Object.assign({ t: 0, d: .5 }, o)); }
 
   function ferir(b, e, dano, crit = -1) {   // crit -1: dano que não vem do canhão, sem número
     if (e.vida <= 0) return;
@@ -110,11 +115,20 @@ const MOTOR = (() => {
     fx(b, { k: 'golpe', x: e.x, y: e.y, d: crit ? .32 : .2, crit, a, voa: e.d.voa });
     if (crit) b.sons.push('crit');
     ferir(b, e, d, crit);
-    if (b.s.tem('empC') && !e.boss && Math.random() < b.s.empC) { const k = 1 + b.s.empF / Math.max(dist, 1); e.x *= k; e.y *= k; }
+    // quanto mais raro, menos é empurrado, e só uma vez a cada 3 segundos: sem isso o campo inteiro ficava parado
+    if (b.s.tem('empC') && !e.boss && b.t >= e.emp && Math.random() < b.s.empC) { e.emp = b.t + 3; const k = 1 + b.s.empF / F.raridade(e.d) / Math.max(dist, 1); e.x *= k; e.y *= k; }
   }
   function atirar(b, e, x = 0, y = -44, salto = 0, evita) {
-    b.proj.push({ x, y, alvo: e, salto, evita, crit: sorteiaCrit(b) }); e.previsto += b.s.dano;
+    const p = { x, y, alvo: e, salto, evita, crit: sorteiaCrit(b) }; p.prev = previsao(b, p, e); e.previsto += p.prev; b.proj.push(p);
   }
+  // Pedido do Diego (30/12/2026): só o necessário em cada inimigo. O alvo conta o dano dos tiros que já estão no ar.
+  function previsao(b, p, e) {
+    let d = b.s.dano * (p.salto ? .6 : 1);
+    if (b.s.tem('metro')) d *= 1 + (b.s.metro - 1) * Math.min(1, Math.hypot(e.x, e.y) * .85 / 400);
+    if (p.crit) d *= b.s.critD; if (p.crit === 2) d *= b.s.supD;
+    return d * (1 - (e.d.armadura || 0));
+  }
+  const falta = e => e.vida > 0 && e.previsto < e.vida + e.escudo;
   function danoTorre(b, e) {
     if (!e.pago) pagar(b, e);                // GDD 3.6: quem chega à torre também paga
     let d = e.dano;
@@ -163,25 +177,29 @@ const MOTOR = (() => {
     b.recarga -= dt; if (b.rajada > 0) b.rajada -= dt;
     if (b.recarga <= 0) {
       const noAlc = b.ini.filter(e => e.vida > 0 && e.r <= s.alc + e.d.tam * .3).sort((p, q) => p.r - q.r);
-      const alvo = noAlc.find(e => e.previsto < e.vida + e.escudo) || noAlc[0];
+      const alvo = noAlc.find(falta);
       if (alvo) {
         b.recarga = Math.max(b.recarga, -dt) + 1 / (s.cad * (b.rajada > 0 ? 3 : 1));
         b.mira = Math.atan2(alvo.y + 44, alvo.x); b.tiro = b.t; b.sons.push('tiro');
         atirar(b, alvo);
-        if (s.tem('multiC') && Math.random() < s.multiC) noAlc.filter(e => e !== alvo).slice(0, (s.tem('multiA') ? s.multiA : 2) - 1).forEach(e => atirar(b, e));
+        if (s.tem('multiC') && Math.random() < s.multiC) noAlc.filter(e => e !== alvo && falta(e)).slice(0, (s.tem('multiA') ? s.multiA : 2) - 1).forEach(e => atirar(b, e));
         if (s.tem('rajC') && b.rajada <= 0 && Math.random() < s.rajC) b.rajada = s.tem('rajD') ? s.rajD : 1;
       } else b.recarga = 0;
     }
     for (const p of b.proj) {
+      if (p.alvo.vida <= 0) {                // o alvo morreu antes: o tiro vira para o mais próximo que ainda precisa, ou some
+        let o, m = 160; for (const q of b.ini) if (q !== p.evita && falta(q)) { const r = Math.hypot(q.x - p.x, q.y - p.y); if (r < m && q.r <= s.alc + q.d.tam * .3) { m = r; o = q; } }
+        if (!o) { p.fim = true; continue; }
+        p.alvo = o; p.prev = previsao(b, p, o); o.previsto += p.prev;
+      }
       const e = p.alvo, dx = e.x - p.x, dy = e.y - p.y, r = Math.hypot(dx, dy), v = 620 * dt;
       p.a = Math.atan2(dy, dx);
       if (r > v + 8) { p.x += dx / r * v; p.y += dy / r * v; continue; }
-      p.fim = true; e.previsto = Math.max(0, e.previsto - s.dano);
-      if (e.vida <= 0) continue;
+      p.fim = true; e.previsto = Math.max(0, e.previsto - p.prev);
       if (e.d.esquiva && Math.random() < e.d.esquiva) { fx(b, { k: 'txt', x: e.x, y: e.y, d: .6, v: 'esquiva' }); continue; }
       golpear(b, e, p.salto ? .6 : 1, p.crit, p.a);
       if (s.tem('ricC') && p.salto < (s.tem('ricA') ? s.ricA : 1) && Math.random() < s.ricC) {
-        const o = b.ini.find(q => q !== e && q.vida > 0 && q !== p.evita && Math.hypot(q.x - e.x, q.y - e.y) < s.ricR);
+        const o = b.ini.find(q => q !== e && falta(q) && q !== p.evita && Math.hypot(q.x - e.x, q.y - e.y) < s.ricR);
         if (o) atirar(b, o, e.x, e.y, p.salto + 1, e);
       }
     }
@@ -225,6 +243,6 @@ const MOTOR = (() => {
     return { ondas, bonus, fator, total: Math.floor((ondas + bonus) * fator) };
   }
   const creditos = b => extrato(b).total;
-  return { nova, passo, recalc, comprar, custo, liberado, creditos, extrato, PORID, ORB_MIN, doHub };
+  return { nova, passo, recalc, comprar, custo, liberado, creditos, extrato, degrau, PORID, ORB_MIN, doHub };
 })();
 if (typeof module !== 'undefined') module.exports = MOTOR;
