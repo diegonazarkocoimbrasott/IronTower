@@ -118,3 +118,16 @@ test('supercrítico, quebras, muro, recuperação e saltos de nível exigem um g
   ok.deepEqual(g, { recV: 10, recM: 12, recC: 15, qArm: 18, supC: 20, qEsc: 22, supD: 25, muro: 30, muroV: 35, sAta: 40, sVid: 45 });
   for (const id in g) ok.ok(M.PORID[id].lib > 0 && !M.PORID[id].pai, id);
 });
+
+test('nenhum nível é descartável: cada um muda o valor que aparece na tela', () => {
+  // menor diferença visível por unidade do item (ver val em jogo.js)
+  const min = { n: .1, '%': .001, '%o': .001, '%s': .0001, x: .01, '/s': .01, s: .1, u: 1, r: .01 };
+  for (const u of Object.values(M.PORID)) if (u.tipo !== 'conta') for (let n = 1; n <= Math.min(100, F.nivelMax(u)); n++) {
+    const a = F.valor(u, n - 1, 0), b = F.valor(u, n, 0); if (b >= u.cap && u.cap) break;
+    ok.ok(Math.abs(b - a) >= min[u.f] * .999, `${u.nome}, nível ${n}: ${a} e ${b}`);
+  }
+  for (const [id, niveis, fim] of [['rajD', 20, 5], ['ricR', 14, 150], ['chqF', 20, 2], ['muroT', 15, 10]]) {
+    const u = M.PORID[id]; ok.equal(F.nivelMax(u), niveis); ok.ok(Math.abs(F.valor(u, niveis, 0) - fim) < 1e-9); ok.ok(F.custo(u, 0) > 1000); ok.equal(F.pesqMax(u), 10);
+    ok.ok(Math.abs(F.bonusItem(u, 10) - F.bonusPesq(100)) < 1e-9);
+  }
+});

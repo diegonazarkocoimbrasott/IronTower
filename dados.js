@@ -71,7 +71,7 @@ const DADOS = (() => {
     U(A,'cad','Velocidade de Ataque',125,'mult',2.2,E(.8),11,'/s'),
     U(A,'critD','Dano Crítico',75,'mult',1.5,E(2)/2,INF,'x'),
     U(A,'critC','Chance de Dano Crítico',150,'soma',.05,E(.05),.75,'%'),
-    U(A,'alc','Alcance do Ataque',110,'mult',200,E(.03)*2,400,'u'),
+    U(A,'alc','Alcance do Ataque',110,'soma',200,1/FORCA_NIVEL,400,'u'),
     U(A,'metro','Dano por Metro',90,'soma',1,E(.5),3,'x',12000),
     U(A,'multiC','Chance de Multidisparo',175,'soma',.05,E(.05),.6,'%',18000),
     U(A,'multiA','Alvos de Multidisparo',250,'conta',2,1,8,'#',40000),
@@ -130,6 +130,16 @@ const DADOS = (() => {
   // Itens que só podem ser liberados depois de abrir o grau. Os valores são AJUSTE.
   const GRAU_MIN = { recV: 10, recM: 12, recC: 15, qArm: 18, supC: 20, qEsc: 22, supD: 25, muro: 30, muroV: 35, sAta: 40, sVid: 45 };
   for (const u of UPGRADES) u.grau = GRAU_MIN[u.id] || 1;
+  // Pedido do Diego (30/12/2026): itens em que muitos níveis não mudavam nada têm poucos níveis, mais caros, e cada um
+  // soma um passo que se nota (passo, na unidade do item). niveis = hub + partida. AJUSTE nos valores.
+  // A pesquisa deles também tem menos níveis: cada um vale PESQ.degrau níveis normais em ganho, preço e tempo.
+  const POUCOS = {
+    rajD:  { passo: .2, niveis: 20, custo: 1000, curva: 1.45 },   // 1 s a 5 s
+    ricR:  { passo: 5,  niveis: 14, custo: 900,  curva: 1.5 },    // 80 a 150
+    chqF:  { passo: -.4, niveis: 20, custo: 1000, curva: 1.45 },  // 10 s a 2 s
+    muroT: { passo: -1, niveis: 15, custo: 1200, curva: 1.5 },    // 25 s a 10 s
+  };
+  for (const u of UPGRADES) if (POUCOS[u.id]) Object.assign(u, POUCOS[u.id]);
   const NIVEL_MAX = 10000;
 
   // Pesquisas gerais, sem item permanente. grau = grau que precisa estar aberto (GDD 6.8).
@@ -140,7 +150,7 @@ const DADOS = (() => {
   ];
   const dec = x => x.toFixed(1).replace('.', ',');
   const PESQ = {
-    niveis: 100,
+    niveis: 100, degrau: 10,
 // Pedido do Diego (30/12/2026): a pesquisa é o diferencial de longo prazo e rende mais a cada nível.
     // O 1º nível soma 0,5% do valor melhorado do item, e cada nível seguinte soma 0,05 ponto a mais que o anterior:
     // nível 10 = +7,3%, 50 = +86%, 100 = +297%.
@@ -165,7 +175,7 @@ const DADOS = (() => {
     // nivel = níveis já comprados neste lugar. Na partida o preço sempre começa no do nível 1, seja qual for
     // o nível do hub (pedido do Diego, 30/12/2026): é para isso que servem as compras caras do hub.
     custo(u, nivel, modo = 'part') {
-      return u.tipo === 'conta' ? u.custo * UNID[modo].mult * Math.pow(UNID[modo].curva, nivel) : u.custo * Math.pow(ECON.curva, nivel + 1);
+      return u.tipo === 'conta' ? u.custo * UNID[modo].mult * Math.pow(UNID[modo].curva, nivel) : u.custo * Math.pow(u.curva || ECON.curva, nivel + 1);
     },
     // Pedido do Diego (30/12/2026): o mesmo fator para ataque e vida dos inimigos e para os créditos.
     // +0,8x por grau até o 9 (7,4x) e +1,2x por grau do 10 (8,6x) em diante.
@@ -181,25 +191,28 @@ const DADOS = (() => {
     qtd: onda => 10 + Math.floor(onda / 100),
     pesos: onda => PESOS.find(p => onda <= p[0])[1],
     velMax: n => 1 + .09 * n,
-    custoPesq: (u, n) => u && u.tipo === 'conta' ? F.custo(u, n, 'pesq') : u ? u.custo * PESQ.custoItem * Math.pow(PESQ.curvaItem, n + 1) : PESQ.custoBase * Math.pow(ECON.curva, n + 1),
+    custoPesq: (u, n) => u && u.tipo === 'conta' ? F.custo(u, n, 'pesq') : u ? u.custo * PESQ.custoItem * Math.pow(PESQ.curvaItem, u.passo ? (n + 1) * PESQ.degrau : n + 1) : PESQ.custoBase * Math.pow(ECON.curva, n + 1),
     bonusPesq: n => PESQ.ganho * n + PESQ.ganhoPasso * n * (n - 1) / 2,
+    pesqMax: u => u && u.passo ? PESQ.niveis / PESQ.degrau : PESQ.niveis,
+    bonusItem: (u, n) => F.bonusPesq(u.passo ? n * PESQ.degrau : n),
     libDia: u => Math.ceil(u.lib / PESQ.creditosPorDiamante),
     segNivel(nivel) {
       const v = PESQ.segVirada, base = PESQ.segBase * Math.pow(PESQ.segCurva, Math.min(nivel, v) - 1);
       return nivel <= v ? base : base * Math.pow(PESQ.segFinal / base, (nivel - v) / (PESQ.niveis - v));
     },
-    segPesq: (n, crono, u) => (u && u.tipo === 'conta' ? UNID.pesq.seg * Math.pow(UNID.pesq.segCurva, n) : F.segNivel(n + 1)) * (1 - .005 * crono),
+    segPesq: (n, crono, u) => (u && u.tipo === 'conta' ? UNID.pesq.seg * Math.pow(UNID.pesq.segCurva, n) : F.segNivel(u && u.passo ? (n + 1) * PESQ.degrau : n + 1)) * (1 - .005 * crono),
     acelerar: seg => Math.max(1, Math.ceil(10 * Math.pow(seg / 3600, .85))),
-    nivelMax: u => u.tipo === 'conta' ? u.cap - u.b : NIVEL_MAX,
+    nivelMax: u => u.tipo === 'conta' ? u.cap - u.b : u.niveis || NIVEL_MAX,
     // valor final do item: a pesquisa rende uma % sobre o valor já melhorado (hub + partida)
     total(u, perm, part, pesq = 0) {
       const v = F.valor(u, perm, part);
       if (u.tipo === 'conta') return Math.min(u.cap, v + pesq);
-      if (u.tipo === 'tempo') return v / (1 + F.bonusPesq(pesq));
-      return Math.min(u.cap, v * (1 + F.bonusPesq(pesq)));
+      if (u.tipo === 'tempo') return v / (1 + F.bonusItem(u, pesq));
+      return Math.min(u.cap, v * (1 + F.bonusItem(u, pesq)));
     },
     valor(u, perm, part) {
       const N = (perm + part) * FORCA_NIVEL;
+      if (u.passo) return Math.min(u.cap || INF, u.b + u.passo * Math.min(perm + part, u.niveis));
       if (u.tipo === 'conta') return Math.min(u.cap, u.b + perm + part);
       if (u.tipo === 'soma') return Math.min(u.cap, u.b + u.g * N);
       if (u.tipo === 'tempo') return u.b / (1 + u.g * N);
