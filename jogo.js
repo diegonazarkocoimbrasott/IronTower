@@ -106,7 +106,7 @@ function plano(modo, u) {              // quanto a compra leva e quanto custa
   const outro = u.tipo !== 'conta' ? 0 : nivelP(u.id) + (modo === 'bat' ? S.perm[u.id] || 0 : S.ativas.some(a => a.id === u.id) ? 1 : 0);   // unidades já usadas do total
   const teto = u.tipo === 'conta' ? F.nivelMax(u) - outro : nivelTeto(u, modo), k = modo === 'perm' ? desconto() : 1, quer = qtd[modo];
   let n = n0, tot = 0;
-  while (n < teto && n - n0 < (quer || 500)) { const c = (modo === 'perm' ? F.custo(u, n + (u.tipo === 'conta' ? outro : 0), 'perm') : F.custo(u, n, 'part', MOTOR.doHub(S, u))) * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
+  while (n < teto && n - n0 < (quer || 500)) { const c = (modo === 'perm' ? F.custo(u, n + (u.tipo === 'conta' ? outro : 0), 'perm') : F.custo(u, n)) * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
   return { n0, qtd: n - n0, tot, teto: Math.max(teto, n0), max: n0 >= teto, pode: n > n0 && tot <= caixa };
 }
 function compra(modo, u) {
@@ -282,10 +282,10 @@ $('r-hub').onclick = () => { $('d-res').close(); hub(); };
 $('d-res').addEventListener('cancel', e => { e.preventDefault(); $('d-res').close(); hub(); });
 function hub() { B = null; $('batalha').hidden = true; $('hub').hidden = false; document.body.classList.remove('lutando'); document.body.append($('avisos')); tudo(); }
 function acabar(quis) {
-  const b = B; B = null; const c = MOTOR.creditos(b), o = b.onda, novo = o > (S.rec[b.grau] || 0);
+  const b = B; B = null; const x = MOTOR.extrato(b), c = x.total, o = b.onda, novo = o > (S.rec[b.grau] || 0);
   S.pend = null; S.cred += c; S.partidas++; if (novo) S.rec[b.grau] = o; salvar(true); som('fim');
   $('r-tit').textContent = `Onda ${nf.format(o)}`; $('r-sub').textContent = (quis ? 'Partida encerrada.' : 'A torre caiu.') + (novo ? ' Novo recorde neste grau!' : ` Seu recorde neste grau é a onda ${S.rec[b.grau]}.`);
-  $('r-dados').innerHTML = [['Créditos ganhos', num(c)], ['Inimigos abatidos', num(b.abates)], ['Suprimentos obtidos', num(b.supTotal)], ['Créditos no total', num(S.cred)]].map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join('');
+  $('r-dados').innerHTML = [['Créditos das ondas', num(x.ondas)], ['Bônus de moedas', num(x.bonus)], [`Multiplicador do grau ${b.grau}`, nf2.format(x.fator) + 'x'], ['Créditos ganhos', num(c)], ['Inimigos abatidos', num(b.abates)], ['Suprimentos obtidos', num(b.supTotal)], ['Créditos no total', num(S.cred)]].map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join('');
   $('d-res').showModal();
 }
 let ondaVista = 0;
@@ -301,7 +301,7 @@ function mudouOnda() {
 }
 function hudQuadro() {
   if (B.onda !== ondaVista) mudouOnda();
-  $('h-sup').textContent = 'Suprimentos ' + num(B.sup); $('h-cred').textContent = 'Créditos +' + num(MOTOR.creditos(B));
+  $('h-sup').textContent = 'Suprimentos ' + num(B.sup); $('h-cred').textContent = `Créditos +${num(MOTOR.creditos(B))} (${nf2.format(F.creditoGrau(B.grau))}x)`;
   $('h-vida').firstElementChild.style.transform = `scaleX(${B.hp / B.s.hp})`; $('h-vida').lastElementChild.textContent = `${num(Math.ceil(B.hp))} / ${num(B.s.hp)}` + (B.muro > 0 ? ` · muro ${num(B.muro)}` : '');
   $('h-tempo').firstElementChild.style.transform = `scaleX(${B.tOnda / TORRE.ondaSeg})`;
 }

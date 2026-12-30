@@ -46,10 +46,11 @@ test('pesquisa rende uma pequena % sobre o valor melhorado, com hub e partida', 
   ok.equal(F.total(M.PORID.critC, 9999, 0, 100), .75, 'respeita o teto');
   ok.equal(M.nova(save({ perm: { dano: 10 }, pesq: { dano: 20 } }), 1).s.dano.toFixed(6), (F.valor(u, 10, 0) * 1.1).toFixed(6));
 });
-test('nível único: o nível vale o mesmo no hub e na partida, e nível maior custa mais', () => {
+test('nível único: vale o mesmo no hub e na partida; preço da partida começa no nível 1', () => {
   const u = M.PORID.dano; ok.equal(F.valor(u, 12, 0), F.valor(u, 7, 5));
   const c = n => M.custo(M.nova(save({ perm: { dano: n } }), 1), u);
-  ok.equal(Math.round(c(0)), 118); for (let n = 1; n < 60; n++) ok.ok(c(n) > c(n - 1)); ok.equal(Math.round(c(41)), Math.round(118 * 1.065 ** 41));
+  for (const n of [0, 41, 500]) ok.equal(Math.round(c(n)), 118, 'na partida começa no preço do nível 1');
+  ok.ok(F.custo(u, 41, 'perm') > 1e5, 'no hub continua caro');
 });
 test('liberação depende só do pagamento, e abre os itens ligados', () => {
   for (const u of D.UPGRADES) if (u.lib) { ok.ok(!M.liberado(save(), u), u.id); ok.ok(M.liberado(save({ lib: { [u.id]: true } }), u), u.id); ok.ok(F.libDia(u) > 0); }
@@ -69,8 +70,8 @@ test('orbes: distância até o alcance do ataque, posição escolhida e dano pr�
   const b = s({ perm: { orbR: 5000 } }); ok.equal(b.s.orbR, b.s.alc); b.sup = 1e9;
   ok.equal(M.comprar(b, M.PORID.orbR), false, 'no limite, não cobra'); ok.ok(M.comprar(b, M.PORID.alc)); ok.equal(b.s.orbR, b.s.alc);
   ok.equal(s({ orbPos: 0 }).s.orbPos, M.ORB_MIN);
-  const dano = perm => { const b = s({ perm }); b.recarga = 1e9;   // só os orbes atacam
-     let v = 0; while (!v && b.onda < 2) { const a = b.ini.map(e => [e, e.vida]); M.passo(b, 1 / 60); for (const [e, x] of a) if (e.vida < x) v = x - e.vida; } return v; };
+  const dano = perm => semSorte(() => { const b = s({ perm }); b.recarga = 1e9;   // só os orbes atacam
+     let v = 0; while (!v && b.t < 60) { const a = b.ini.map(e => [e, e.vida]); M.passo(b, 1 / 60); for (const [e, x] of a) if (e.vida < x) v = x - e.vida; } return v; });
   ok.equal(dano({}).toFixed(3), '68.000'); ok.equal(dano({ orbD: 20 }).toFixed(3), '176.800');
 });
 test('item no teto de valor não cobra mais', () => {
@@ -89,10 +90,16 @@ test('melhoria grátis: sorteada a cada onda, nunca na compra', () => {
 });
 test('dificuldade: parte do GDD e cresce mais rápido nas ondas e graus altos', () => {
   const extra = (w, g) => F.vidaInimigo(w, g) / ((1 + .08 * w) * F.vidaGrau(g));
-  ok.ok(extra(1, 1) < 1.01); ok.equal(extra(100, 1).toFixed(2), '1.10'); ok.equal(extra(100, 11).toFixed(2), '1.49'); ok.equal(extra(300, 11).toFixed(2), '3.31'); ok.equal(extra(100, 50).toFixed(2), '1.49');
+  ok.ok(extra(1, 1) < 1.01); ok.equal(extra(100, 1).toFixed(2), '1.49'); ok.equal(extra(100, 11).toFixed(2), '2.22'); ok.equal(extra(300, 11).toFixed(2), '10.92'); ok.equal(extra(100, 50).toFixed(2), '2.22');
   for (let w = 1; w < 1000; w++) ok.ok(F.vidaInimigo(w + 1, 11) > F.vidaInimigo(w, 11) && F.danoInimigo(w + 1, 11) > F.danoInimigo(w, 11));
 });
 test('GDD 5.2: vida, dano e ganho de cada inimigo', () => {
   const t = Object.values(D.INIMIGOS).map(e => [e.vida / 100, e.dano / 10, e.ganho]);
   ok.deepEqual(t, [[1, 1, 1], [.6, .6, .9], [3, 1.5, 1.4], [1.2, 1.2, 1.1], [2.6, 1.8, 1.3], [1.6, 1.2, 1.2], [2, 1.4, 1.4], [4, 2.5, 2], [4.5, 2.8, 2.1], [2.2, 1.2, 1.5], [1.5, 2, 1.6], [6, 3, 3]]);
+});
+test('GDD 6.2: créditos de cada grau são os do grau 1 vezes o multiplicador', () => {
+  const s = save({ perm: { mElim: 10, mOnda: 10 } }), feito = g => { const b = M.nova(s, g); b.onda = 121; b.credExtra = 777; return M.extrato(b); }, um = feito(1);
+  ok.ok(um.total > 0);
+  for (let g = 1; g <= 50; g++) { const x = feito(g); ok.equal(x.total, Math.floor((um.ondas + um.bonus) * F.creditoGrau(g))); }
+  ok.deepEqual([2, 11, 25, 30, 50].map(g => F.creditoGrau(g).toFixed(2)), ['1.80', '9.00', '20.20', '24.35', '43.35']);
 });

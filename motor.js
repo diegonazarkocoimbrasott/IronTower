@@ -28,7 +28,7 @@ const MOTOR = (() => {
   }
   // níveis (ou unidades) que o item já traz do hub para a partida
   const doHub = (save, u) => (save.perm[u.id] || 0) + (u.tipo === 'conta' ? (save.pesq || {})[u.id] || 0 : 0);
-  function custo(b, u) { return F.custo(u, b.part[u.id] || 0, 'part', doHub(b.save, u)); }
+  function custo(b, u) { return F.custo(u, b.part[u.id] || 0); }
   // item que já chegou ao teto de valor não pode mais ser comprado
   const noTeto = (b, u) => u.tipo !== 'conta' && u.tipo !== 'tempo' && b.s[u.id] >= (u.id === 'orbR' ? b.s.alc : u.cap) - 1e-9;
   function comprar(b, u) {
@@ -57,7 +57,7 @@ const MOTOR = (() => {
   function proximaOnda(b) {
     if (b.onda > 0) {                       // onda superada
       ganhar(b, ECON.porOnda * (1 + b.s.dOnda));
-      b.credExtra += ECON.creditoOnda * b.s.mOnda * F.creditoGrau(b.grau);
+      b.credExtra += ECON.creditoOnda * b.s.mOnda;
       if (b.s.tem('recC') && Math.random() < b.s.recC) curar(b, b.s.hp * Math.min(b.s.recV, b.s.recM));
     }
     b.onda++; b.tOnda = 0;
@@ -82,7 +82,7 @@ const MOTOR = (() => {
     if (e.pago) return; e.pago = true; b.abates++;
     const v = ECON.porAbate * e.d.ganho * (1 + b.s.bDin);
     ganhar(b, v);
-    b.credExtra += ECON.creditoAbate * b.s.mElim * F.creditoGrau(b.grau);
+    b.credExtra += ECON.creditoAbate * b.s.mElim;
   }
   function curar(b, v) { b.hp = Math.min(b.s.hp, b.hp + v); }
   function fx(b, o) { if (b.fx.length < 160) b.fx.push(Object.assign({ t: 0, d: .5 }, o)); }
@@ -205,7 +205,12 @@ const MOTOR = (() => {
     for (const f of b.fx) f.t += dt; b.fx = b.fx.filter(f => f.t < f.d);
     if (b.sons.length > 20) b.sons.length = 20;
   }
-  const creditos = b => Math.floor(F.creditos(Math.max(0, b.onda - 1), b.grau) + b.credExtra);
-  return { nova, passo, recalc, comprar, custo, liberado, creditos, PORID, ORB_MIN, doHub };
+  // créditos da partida, com as parcelas antes do multiplicador do grau (GDD 6.1)
+  function extrato(b) {
+    const fator = F.creditoGrau(b.grau), ondas = F.creditos(Math.max(0, b.onda - 1), 1), bonus = b.credExtra;
+    return { ondas, bonus, fator, total: Math.floor((ondas + bonus) * fator) };
+  }
+  const creditos = b => extrato(b).total;
+  return { nova, passo, recalc, comprar, custo, liberado, creditos, extrato, PORID, ORB_MIN, doHub };
 })();
 if (typeof module !== 'undefined') module.exports = MOTOR;

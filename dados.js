@@ -16,7 +16,6 @@ const DADOS = (() => {
     porAbate: 16, porOnda: 40,        // SUPRIMENTOS (AJUSTE)
     creditoPorOnda: 20,               // basePartida = 20 × onda (AJUSTE, ver GDD 7.1)
     curva: 1.18,                      // GDD 8.5
-    curvaHub: 1.065,                  // na partida, cada nível já comprado no hub encarece o preço em 6,5% (AJUSTE)
     creditoAbate: 2, creditoOnda: 40, // CRÉDITOS extras de Moedas por Eliminação e por Onda, com 100% (AJUSTE)
     diamantesPorGrau: 100,            // GDD 6.3
     ondaDesbloqueio: 100,             // GDD 6.3
@@ -24,9 +23,9 @@ const DADOS = (() => {
 
   // DIFICULDADE extra, além das fórmulas do GDD 3.1 e 6.1. O documento pede escalonamento exponencial (1.4), mas as
   // fórmulas são lineares: no grau 11 a partida quase não acabava. 1 = sem efeito.
-  // vidaOnda e danoOnda multiplicam a cada onda (1,004 = +49% na onda 100, +231% na 300).
-  // O efeito começa em 25% no grau 1, para não pesar no início, e chega a 100% no grau 11.
-  const DIFICULDADE = { vidaOnda: 1.004, danoOnda: 1.003, inicio: .25, grauCheio: 11 };
+  // vidaOnda e danoOnda multiplicam a cada onda (1,008 = 2,2x na onda 100, 10,9x na 300).
+  // O efeito começa pela metade no grau 1, para não pesar no início, e chega a 100% no grau 11.
+  const DIFICULDADE = { vidaOnda: 1.008, danoOnda: 1.006, inicio: .5, grauCheio: 11 };
 
   // GDD 3.3 e 5.2. vel em unidades por segundo. arte = arquivo em arte/
   const INIMIGOS = {
@@ -153,10 +152,10 @@ const DADOS = (() => {
   };
 
   const F = {
-    // nivel = níveis já comprados neste lugar. hub = níveis (ou unidades) que o item já traz para a partida.
-    custo(u, nivel, modo = 'part', hub = 0) {
-      if (u.tipo === 'conta') return u.custo * UNID[modo].mult * Math.pow(UNID[modo].curva, nivel + hub);
-      return u.custo * Math.pow(ECON.curva, nivel + 1) * Math.pow(ECON.curvaHub, hub);
+    // nivel = níveis já comprados neste lugar. Na partida o preço sempre começa no do nível 1, seja qual for
+    // o nível do hub (pedido do Diego, 30/12/2026): é para isso que servem as compras caras do hub.
+    custo(u, nivel, modo = 'part') {
+      return u.tipo === 'conta' ? u.custo * UNID[modo].mult * Math.pow(UNID[modo].curva, nivel) : u.custo * Math.pow(ECON.curva, nivel + 1);
     },
     ataqueGrau: g => 1 + .35 * (g - 1),
     vidaGrau: g => 1 + .30 * (g - 1),
