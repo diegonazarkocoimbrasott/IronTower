@@ -83,3 +83,12 @@ test('melhoria grátis: sorteada a cada onda, nunca na compra', () => {
   ok.ok(tres > 0, 'as três podem sair na mesma onda');
   ok.ok(ganhos > 50 && ganhos < 130, 'cerca de 90 em 60 ondas com 50%, veio ' + ganhos);
 });
+test('dificuldade: parte do GDD e cresce mais rápido nas ondas e graus altos', () => {
+  const extra = (w, g) => F.vidaInimigo(w, g) / ((1 + .08 * w) * F.vidaGrau(g));
+  ok.ok(extra(1, 1) < 1.01); ok.equal(extra(100, 1).toFixed(2), '1.10'); ok.equal(extra(100, 11).toFixed(2), '1.49'); ok.equal(extra(300, 11).toFixed(2), '3.31'); ok.equal(extra(100, 50).toFixed(2), '1.49');
+  for (let w = 1; w < 1000; w++) ok.ok(F.vidaInimigo(w + 1, 11) > F.vidaInimigo(w, 11) && F.danoInimigo(w + 1, 11) > F.danoInimigo(w, 11));
+});
+test('GDD 5.2: vida, dano e ganho de cada inimigo', () => {
+  const t = Object.values(D.INIMIGOS).map(e => [e.vida / 100, e.dano / 10, e.ganho]);
+  ok.deepEqual(t, [[1, 1, 1], [.6, .6, .9], [3, 1.5, 1.4], [1.2, 1.2, 1.1], [2.6, 1.8, 1.3], [1.6, 1.2, 1.2], [2, 1.4, 1.4], [4, 2.5, 2], [4.5, 2.8, 2.1], [2.2, 1.2, 1.5], [1.5, 2, 1.6], [6, 3, 3]]);
+});

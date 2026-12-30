@@ -17,6 +17,12 @@ const DADOS = (() => {
     ondaDesbloqueio: 100,             // GDD 6.3
   };
 
+  // DIFICULDADE extra, além das fórmulas do GDD 3.1 e 6.1. O documento pede escalonamento exponencial (1.4), mas as
+  // fórmulas são lineares: no grau 11 a partida quase não acabava. 1 = sem efeito.
+  // vidaOnda e danoOnda multiplicam a cada onda (1,004 = +49% na onda 100, +231% na 300).
+  // O efeito começa em 25% no grau 1, para não pesar no início, e chega a 100% no grau 11.
+  const DIFICULDADE = { vidaOnda: 1.004, danoOnda: 1.003, inicio: .25, grauCheio: 11 };
+
   // GDD 3.3 e 5.2. vel em unidades por segundo. arte = arquivo em arte/
   const INIMIGOS = {
     comum:       { nome: 'Comum',             vida: 100, dano: 10, vel: 36, ganho: 1.0, tam: 46 },
@@ -100,8 +106,8 @@ const DADOS = (() => {
     // Economia: pedido do Diego (29/12/2026). Dinheiro, moedas e melhorias abrem o jogo;
     // os saltos de nível do inimigo ficam para bem mais à frente.
     // AJUSTE: com os ganhos do GDD 8.3, estas compras quase nunca se pagavam. O último fator de g corrige isso.
-    U(M,'bDin','Bônus de Dinheiro',320,'soma',0,E(.5)*3,INF,'%'),
-    U(M,'dOnda','Dinheiro por Onda',360,'soma',0,E(1)*4,INF,'%'),
+    U(M,'bDin','Bônus de Dinheiro',320,'soma',0,E(.5)*2,INF,'%'),
+    U(M,'dOnda','Dinheiro por Onda',360,'soma',0,E(1)*2.5,INF,'%'),
     U(M,'mElim','Moedas por Bônus de Eliminação',360,'soma',0,E(1),INF,'%'),
     U(M,'mOnda','Moedas por Onda',320,'soma',0,E(.5),INF,'%'),
     U(M,'gAta','Melhoria de Ataque Gratuita',400,'soma',.05,E(.02)*5,.5,'%o'),
@@ -145,6 +151,9 @@ const DADOS = (() => {
     custo: (u, nivel, modo = 'part') => u.tipo === 'conta' ? u.custo * UNID[modo].mult * Math.pow(UNID[modo].curva, nivel) : u.custo * Math.pow(ECON.curva, nivel + 1),
     ataqueGrau: g => 1 + .35 * (g - 1),
     vidaGrau: g => 1 + .30 * (g - 1),
+    pesoGrau: g => Math.min(1, DIFICULDADE.inicio + (1 - DIFICULDADE.inicio) * (g - 1) / (DIFICULDADE.grauCheio - 1)),
+    vidaInimigo: (onda, g) => (1 + .08 * onda) * Math.pow(DIFICULDADE.vidaOnda, onda * F.pesoGrau(g)) * F.vidaGrau(g),
+    danoInimigo: (onda, g) => (1 + .06 * onda) * Math.pow(DIFICULDADE.danoOnda, onda * F.pesoGrau(g)) * F.ataqueGrau(g),
     creditoGrau: g => 1 + .8 * (g - 1) + .15 * Math.max(0, g - 29),
     descontoGrau: g => g < 30 ? 0 : Math.min(.2, (g - 29) * .01),
     creditos: (onda, g) => ECON.creditoPorOnda * onda * (1 + .02 * onda) * F.creditoGrau(g),
@@ -175,6 +184,6 @@ const DADOS = (() => {
       return Math.min(u.cap, u.b * (1 + u.g * N));
     },
   };
-  return { VERSAO, TORRE, ECON, INIMIGOS, TIPOS: Object.keys(INIMIGOS), UPGRADES, GERAIS, PESQ, UNID, F };
+  return { VERSAO, TORRE, ECON, DIFICULDADE, INIMIGOS, TIPOS: Object.keys(INIMIGOS), UPGRADES, GERAIS, PESQ, UNID, F };
 })();
 if (typeof module !== 'undefined') module.exports = DADOS;

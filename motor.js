@@ -70,10 +70,10 @@ const MOTOR = (() => {
   }
   function nasce(b, q) {
     const d = INIMIGOS[q.tipo], a = Math.random() * Math.PI * 2, r = b.s.alc + TORRE.folgaSpawn;
-    const vida = d.vida * (1 + .08 * q.vid) * F.vidaGrau(b.grau);
+    const vida = d.vida * F.vidaInimigo(q.vid, b.grau);
     b.ini.push({ id: b.id++, tipo: q.tipo, d, boss: q.boss, x: Math.cos(a) * r, y: Math.sin(a) * r, r, vida, max: vida,
       escudo: d.escudo ? vida * d.escudo : 0, escMax: d.escudo ? vida * d.escudo : 0,
-      dano: d.dano * (1 + .06 * q.ata) * F.ataqueGrau(b.grau), t: Math.random() * 3, golpe: 0, pago: false, previsto: 0, orb: 0, hit: 0, idade: 0 });
+      dano: d.dano * F.danoInimigo(q.ata, b.grau), t: Math.random() * 3, golpe: 0, pago: false, previsto: 0, orb: 0, hit: 0, idade: 0 });
   }
   function ganhar(b, v) { b.sup += v; b.supTotal += v; }
   function pagar(b, e) {
