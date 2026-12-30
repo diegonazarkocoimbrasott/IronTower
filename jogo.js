@@ -222,8 +222,8 @@ function relogio() {
 function moedas() { $('m-cred').textContent = num(S.cred); $('m-dia').textContent = num(S.dia); $('m-frag').textContent = num(S.frag); }
 function desenhaGrau() {
   const g = S.grau, livre = g <= S.grauMax;
-  $('g-nome').textContent = 'Grau ' + g; $('g-info').textContent = `Créditos ${nf2.format(F.creditoGrau(g))}x · recorde: ${S.rec[g] ? 'onda ' + S.rec[g] : 'nenhum'}`;
-  $('g-req').textContent = livre ? (g === S.grauMax && g < 50 ? `Onda ${ECON.ondaDesbloqueio} abre o grau ${g + 1} e dá ${ECON.diamantesPorGrau} diamantes` : `Inimigos: ataque ${nf2.format(F.ataqueGrau(g))}x, vida ${nf2.format(F.vidaGrau(g))}x`) : `Bloqueado: alcance a onda ${ECON.ondaDesbloqueio} no grau ${g - 1}`;
+  $('g-nome').textContent = 'Grau ' + g; $('g-info').textContent = `Fator ${nf2.format(F.fatorGrau(g))}x · recorde: ${S.rec[g] ? 'onda ' + S.rec[g] : 'nenhum'}`;
+  $('g-req').textContent = livre ? (g === S.grauMax && g < 50 ? `Onda ${ECON.ondaDesbloqueio} abre o grau ${g + 1} e dá ${ECON.diamantesPorGrau} diamantes` : `Vida e ataque dos inimigos e créditos: ${nf2.format(F.fatorGrau(g))}x`) : `Bloqueado: alcance a onda ${ECON.ondaDesbloqueio} no grau ${g - 1}`;
   $('b-iniciar').disabled = !livre; $('g-menos').disabled = g <= 1; $('g-mais').disabled = g >= Math.min(50, S.grauMax + 1);
 }
 function seg(id, ops, atual, fn) {

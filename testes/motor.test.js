@@ -11,8 +11,8 @@ test('GDD 8: 17 + 21 + 12 parâmetros, mais 2 de orbes', () => {
   ok.deepEqual([n('ataque'), n('defesa'), n('economia')], [17, 23, 12]);
 });
 test('GDD 5.1: ondas 1 a 10 só têm Comum', () => { ok.deepEqual(F.pesos(10).slice(0, 2), [100, 0]); ok.equal(F.pesos(11).length, 12); });
-test('GDD 6: multiplicadores dos graus', () => {
-  ok.equal(F.ataqueGrau(50).toFixed(2), '18.15'); ok.equal(F.vidaGrau(50).toFixed(2), '15.70'); ok.equal(F.creditoGrau(30).toFixed(2), '24.35'); ok.equal(F.creditoGrau(50).toFixed(2), '43.35');
+test('fator do grau: +0,8x por grau em vida, ataque e créditos', () => {
+  ok.equal(F.ataqueGrau(50).toFixed(2), '40.20'); ok.equal(F.vidaGrau(50).toFixed(2), '40.20'); ok.equal(F.creditoGrau(30).toFixed(2), '24.20'); ok.equal(F.creditoGrau(50).toFixed(2), '40.20');
 });
 test('GDD 8.5 e 13.1: custo e tempo', () => { ok.equal(Math.round(F.custo(M.PORID.dano, 0)), 118); const h = n => F.segPesq(n - 1, 0) / 3600;
   ok.equal(h(1) * 60, 5); ok.equal((h(10) * 60).toFixed(1), '10.0'); ok.equal(h(49).toFixed(1), '3.4'); ok.equal(h(60).toFixed(1), '18.2'); ok.equal((h(80) / 24).toFixed(1), '16.5'); ok.equal(Math.round(h(100) / 24), 360);
@@ -92,18 +92,20 @@ test('melhoria grátis: sorteada a cada onda, nunca na compra', () => {
 });
 test('dificuldade: parte do GDD e cresce mais rápido nas ondas e graus altos', () => {
   const extra = (w, g) => F.vidaInimigo(w, g) / ((1 + .08 * w) * F.vidaGrau(g));
-  ok.ok(extra(1, 1) < 1.01); ok.equal(extra(100, 1).toFixed(2), '1.49'); ok.equal(extra(100, 11).toFixed(2), '2.22'); ok.equal(extra(300, 11).toFixed(2), '10.92'); ok.equal((extra(100, 12) / extra(100, 11)).toFixed(2), '1.12', 'acima do grau 11, +12% por grau');
+  ok.ok(extra(1, 1) < 1.01); ok.ok(extra(100, 1) < 1.25, 'suave no grau 1');
+  for (let g = 1; g < 25; g++) ok.ok(extra(100, g + 1) > extra(100, g), 'cada grau aperta mais');
+  ok.equal(extra(100, 25).toFixed(2), '2.22'); ok.equal(extra(300, 25).toFixed(2), '10.92'); ok.equal(extra(100, 50).toFixed(2), '2.22');
   for (let w = 1; w < 1000; w++) ok.ok(F.vidaInimigo(w + 1, 11) > F.vidaInimigo(w, 11) && F.danoInimigo(w + 1, 11) > F.danoInimigo(w, 11));
 });
 test('GDD 5.2: vida, dano e ganho de cada inimigo', () => {
   const t = Object.values(D.INIMIGOS).map(e => [e.vida / 100, e.dano / 10, e.ganho]);
   ok.deepEqual(t, [[1, 1, 1], [.6, .6, .9], [3, 1.5, 1.4], [1.2, 1.2, 1.1], [2.6, 1.8, 1.3], [1.6, 1.2, 1.2], [2, 1.4, 1.4], [4, 2.5, 2], [4.5, 2.8, 2.1], [2.2, 1.2, 1.5], [1.5, 2, 1.6], [6, 3, 3]]);
 });
-test('GDD 6.2: créditos de cada grau são os do grau 1 vezes o multiplicador', () => {
+test('créditos de cada grau são os do grau 1 vezes o multiplicador', () => {
   const s = save({ perm: { mElim: 10, mOnda: 10 } }), feito = g => { const b = M.nova(s, g); b.onda = 121; b.credExtra = 777; return M.extrato(b); }, um = feito(1);
   ok.ok(um.total > 0);
   for (let g = 1; g <= 50; g++) { const x = feito(g); ok.equal(x.total, Math.floor((um.ondas + um.bonus) * F.creditoGrau(g))); }
-  ok.deepEqual([2, 11, 25, 30, 50].map(g => F.creditoGrau(g).toFixed(2)), ['1.80', '9.00', '20.20', '24.35', '43.35']);
+  ok.deepEqual([2, 11, 25, 30, 50].map(g => F.creditoGrau(g).toFixed(2)), ['1.80', '9.00', '20.20', '24.20', '40.20']);
 });
 
 test('só existem Suprimentos e Créditos: nenhum item fala em dinheiro ou moeda', () => {
