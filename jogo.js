@@ -126,7 +126,8 @@ const custoP = id => F.custoPesq(MOTOR.PORID[id], degrau(id)), tempoP = id => F.
 const conta = id => MOTOR.PORID[id]?.tipo === 'conta';
 // nível máximo da pesquisa: 100, ou o que falta para o total do jogo nos itens contados
 const maxP = id => conta(id) ? Math.max(nivelP(id), F.nivelMax(MOTOR.PORID[id]) - (S.perm[id] || 0)) : PESQ.niveis;
-function pesquisar(id, desde = Date.now()) {
+function pesquisar(id) {                // um nível por vez: o próximo só começa quando o jogador pedir
+  const desde = Date.now();
   if (nivelP(id) >= maxP(id) || S.cred < custoP(id)) return false;
   S.cred -= custoP(id); S.ativas.push({ id, ini: desde, fim: desde + tempoP(id) * 1000 }); return true;
 }
@@ -136,9 +137,8 @@ function tickPesquisa() {               // também cobre o tempo com o jogo fech
     const a = S.ativas[i];
     if (a.fim > Date.now()) { i++; continue; }
     S.ativas.splice(i, 1); S.pesq[a.id] = nivelP(a.id) + 1; ganhos[a.id] = (ganhos[a.id] || 0) + 1; mudou = true;
-    if (!conta(a.id)) pesquisar(a.id, a.fim);   // itens contados são caros: o próximo só começa quando o jogador mandar
   }
-  if (mudou) { for (const id in ganhos) aviso(`Pesquisa ${nomeDe(id)}: nível ${nivelP(id)}` + (ganhos[id] > 1 ? ` (+${ganhos[id]})` : '')); if (B) MOTOR.recalc(B); salvar(); }
+  if (mudou) { for (const id in ganhos) aviso(`Pesquisa concluída: ${nomeDe(id)} nível ${nivelP(id)}` + (ganhos[id] > 1 ? ` (+${ganhos[id]})` : '')); if (B) MOTOR.recalc(B); salvar(); }
   return mudou;
 }
 function resgatar() {
@@ -189,7 +189,7 @@ function efeitoP(u) {                   // o que a pesquisa do item já dá e o 
 }
 function desenhaPesq() {
   const prox = PESQ.slots[S.slots - PESQ.slotsGratis];
-  $('pesq-info').innerHTML = `${S.ativas.length} de ${S.slots} em andamento. Continuam com o jogo fechado, nível após nível, enquanto houver créditos.` + (prox ? `<button class="sec" id="b-slot" ${S.dia < prox ? 'disabled' : ''}>Mais uma vaga: ${num(prox)} diamantes</button>` : '');
+  $('pesq-info').innerHTML = `${S.ativas.length} de ${S.slots} em andamento. Cada pesquisa faz um nível e para. Ela avança com o jogo fechado, e quanto maior o nível, mais tempo leva.` + (prox ? `<button class="sec" id="b-slot" ${S.dia < prox ? 'disabled' : ''}>Mais uma vaga: ${num(prox)} diamantes</button>` : '');
   const grupo = id => MOTOR.PORID[id]?.ramo || 'geral';
   $('cat-pesq').innerHTML = GRUPOS.map(([g, t]) => { const k = S.ativas.filter(a => grupo(a.id) === g).length; return `<button data-cat="${g}" aria-pressed="${g === cat}">${t}${k ? ` (${k})` : ''}</button>`; }).join('');
   const item = (id, nome, ef) => {

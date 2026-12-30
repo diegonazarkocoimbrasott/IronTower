@@ -128,7 +128,9 @@ const DADOS = (() => {
     custoItem: .4, curvaItem: 1.10, // custo = 40% da base do item × 1,10^nível (AJUSTE)
     custoBase: 40,        // pesquisas gerais, com a curva 1,18
     creditosPorDiamante: 200, // preço de liberação em diamantes = créditos ÷ 200 (AJUSTE)
-    segBase: 30, segCurva: 1.12, slotsGratis: 2, slots: [400, 800, 1500, 2500] };
+    
+    // GDD 13.1: 5 min no nível 1, +8% por nível até o 49, depois sobe mais rápido até 360 dias no nível 100
+    segBase: 300, segCurva: 1.08, segVirada: 49, segFinal: 360 * 86400, slotsGratis: 2, slots: [400, 800, 1500, 2500] };
 
   // Itens contados em unidades (tipo conta: alvos, orbes, reviver). Pedido do Diego (29/12/2026):
   // permanente + partida + pesquisa somam no máximo o total do jogo (cap), e cada unidade custa caro. AJUSTE nos valores.
@@ -151,7 +153,11 @@ const DADOS = (() => {
     velMax: n => 1 + .09 * n,
     custoPesq: (u, n) => u && u.tipo === 'conta' ? F.custo(u, n, 'pesq') : u ? u.custo * PESQ.custoItem * Math.pow(PESQ.curvaItem, n + 1) : PESQ.custoBase * Math.pow(ECON.curva, n + 1),
     libDia: u => Math.ceil(u.lib / PESQ.creditosPorDiamante),
-    segPesq: (n, crono, u) => (u && u.tipo === 'conta' ? UNID.pesq.seg * Math.pow(UNID.pesq.segCurva, n) : PESQ.segBase * Math.pow(PESQ.segCurva, n)) * (1 - .005 * crono),
+    segNivel(nivel) {
+      const v = PESQ.segVirada, base = PESQ.segBase * Math.pow(PESQ.segCurva, Math.min(nivel, v) - 1);
+      return nivel <= v ? base : base * Math.pow(PESQ.segFinal / base, (nivel - v) / (PESQ.niveis - v));
+    },
+    segPesq: (n, crono, u) => (u && u.tipo === 'conta' ? UNID.pesq.seg * Math.pow(UNID.pesq.segCurva, n) : F.segNivel(n + 1)) * (1 - .005 * crono),
     acelerar: seg => Math.max(1, Math.ceil(10 * Math.pow(seg / 3600, .85))),
     nivelMax: u => u.tipo === 'conta' ? u.cap - u.b : NIVEL_MAX,
     // valor final do item: permanente + partida + pesquisa. A pesquisa rende sobre o valor permanente.

@@ -10,7 +10,9 @@ test('GDD 5.1: ondas 1 a 10 só têm Comum', () => { ok.deepEqual(F.pesos(10).sl
 test('GDD 6: multiplicadores dos graus', () => {
   ok.equal(F.ataqueGrau(50).toFixed(2), '18.15'); ok.equal(F.vidaGrau(50).toFixed(2), '15.70'); ok.equal(F.creditoGrau(30).toFixed(2), '24.35'); ok.equal(F.creditoGrau(50).toFixed(2), '43.35');
 });
-test('GDD 8.5 e 13.2: custo e tempo', () => { ok.equal(Math.round(F.custo(M.PORID.dano, 0)), 118); ok.equal(F.segPesq(0, 0), 30); });
+test('GDD 8.5 e 13.1: custo e tempo', () => { ok.equal(Math.round(F.custo(M.PORID.dano, 0)), 118); const h = n => F.segPesq(n - 1, 0) / 3600;
+  ok.equal(h(1) * 60, 5); ok.equal((h(10) * 60).toFixed(1), '10.0'); ok.equal(h(49).toFixed(1), '3.4'); ok.equal(h(60).toFixed(1), '18.2'); ok.equal((h(80) / 24).toFixed(1), '16.5'); ok.equal(Math.round(h(100) / 24), 360);
+  for (let n = 2; n <= 100; n++) ok.ok(h(n) > h(n - 1)); });
 test('GDD 3.5: partida começa com vida cheia', () => { const b = M.nova(save({ perm: { hp: 20 } }), 1); ok.equal(b.hp, b.s.hp); ok.ok(b.hp > 1000); });
 test('GDD 3.6: inimigo que chega à torre paga suprimentos uma vez', () => {
   const b = M.nova(save(), 1); b.s.alc = 0; b.s.cad = 1e-9;
