@@ -267,8 +267,8 @@ function relogio() {
 function moedas() { $('m-cred').textContent = num(S.cred); $('m-dia').textContent = num(S.dia); $('m-frag').textContent = num(S.frag); }
 function desenhaGrau() {
   const g = S.grau, livre = g <= S.grauMax;
-  $('g-nome').textContent = 'Grau ' + g; $('g-info').textContent = `Fator ${nf2.format(F.fatorGrau(g))}x · recorde: ${S.rec[g] ? 'onda ' + S.rec[g] : 'nenhum'}`;
-  $('g-req').textContent = livre ? (g === S.grauMax && g < 50 ? `Onda ${ECON.ondaDesbloqueio} abre o grau ${g + 1} e dá ${ECON.diamantesPorGrau} diamantes` : `Vida e ataque dos inimigos e créditos: ${nf2.format(F.fatorGrau(g))}x`) : `Bloqueado: alcance a onda ${ECON.ondaDesbloqueio} no grau ${g - 1}`;
+  $('g-nome').textContent = 'Grau ' + g; $('g-info').textContent = `Créditos ${nf2.format(F.creditoGrau(g))}x · recorde: ${S.rec[g] ? 'onda ' + S.rec[g] : 'nenhum'}`;
+  $('g-req').textContent = livre ? (g === S.grauMax && g < 50 ? `Onda ${ECON.ondaDesbloqueio} abre o grau ${g + 1} e dá ${ECON.diamantesPorGrau} diamantes` : `Vida e ataque dos inimigos: ${nf2.format(F.fatorGrau(g))}x`) : `Bloqueado: alcance a onda ${ECON.ondaDesbloqueio} no grau ${g - 1}`;
   $('b-iniciar').disabled = !livre; $('g-menos').disabled = g <= 1; $('g-mais').disabled = g >= Math.min(50, S.grauMax + 1);
 }
 function seg(id, ops, atual, fn) {
@@ -351,7 +351,7 @@ function acabar(quis) {
 /* ---------- loja: login diário, marcos, anúncios e pacotes ---------- */
 const data = (d = 0) => { const x = new Date(); x.setDate(x.getDate() + d); return x.toLocaleDateString('sv-SE'); };   // AAAA-MM-DD no fuso do jogador
 const diaLogin = () => F.diaLogin(S.login, data(), data(-1));
-const premio = p => [p.cred && creds(p.cred * F.fatorGrau(S.grauMax)), p.dia && `${p.dia} diamantes`].filter(Boolean).join(' + ');
+const premio = p => [p.cred && creds(p.cred * F.creditoGrau(S.grauMax)), p.dia && `${p.dia} diamantes`].filter(Boolean).join(' + ');
 const restaAnun = () => LOJA.anuncio.porDia - (S.anun.data === data() ? S.anun.n : 0);
 const reais = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 function pagarMarcos(g, onda) {         // cada marco paga uma vez por grau
@@ -376,7 +376,7 @@ function desenhaLoja() {
   const n = diaLogin(), feito = n ? n - 1 : S.login.dia, r = restaAnun(), g = S.grau, pagos = S.marcos[g] || 0, A = LOJA.anuncio;
   const linha = (attr, t, sub, em, off) => `<button class="up ${off ? 'sem' : ''}" ${attr} ${off ? 'disabled' : ''}><strong>${t}</strong><small>${sub}</small><em>${em}</em></button>`;
   $('l-loja').innerHTML = '<p class="tit">Grátis todo dia</p>'
-    + `<div class="dias">${LOJA.login.map((p, i) => `<div class="${i < feito ? 'ok' : i === n - 1 ? 'hoje' : ''}"><b>Dia ${i + 1}</b>${p.cred ? `<span>${curto(p.cred * F.fatorGrau(S.grauMax))}<br>créd.</span>` : ''}${p.dia ? `<span class="d">${p.dia} diam.</span>` : ''}</div>`).join('')}</div>`
+    + `<div class="dias">${LOJA.login.map((p, i) => `<div class="${i < feito ? 'ok' : i === n - 1 ? 'hoje' : ''}"><b>Dia ${i + 1}</b>${p.cred ? `<span>${curto(p.cred * F.creditoGrau(S.grauMax))}<br>créd.</span>` : ''}${p.dia ? `<span class="d">${p.dia} diam.</span>` : ''}</div>`).join('')}</div>`
     + (n ? linha('data-loja="login"', `Receber o dia ${n}`, 'Perder um dia volta ao dia 1', premio(LOJA.login[n - 1])) : linha('', 'Login diário recebido', 'Volte amanhã para o próximo dia', 'OK', true))
     + linha('data-loja="anuncio"', S.passe ? 'Diamantes do dia' : 'Ver anúncio', `${r} de ${A.porDia} restantes hoje`, `${A.min} a ${A.max} diamantes`, r <= 0)
     + `<p class="tit">Marcos do grau ${g}${g >= LOJA.grauDobro ? ' (em dobro)' : ''}: uma vez por grau, pagos na hora</p><div class="dias seis">${LOJA.marcos.map(([o], i) => `<div class="${i < pagos ? 'ok' : ''}"><b>${nf.format(o)}</b><span class="d">${F.marcoDia(i, g)} diam.</span></div>`).join('')}</div>`
@@ -385,7 +385,7 @@ function desenhaLoja() {
     + linha('data-loja="passe"', 'Passe Sem Anúncios', S.passe ? (S.teste ? 'Ativo. Toque para desativar no teste' : 'Ativo') : 'Compra única. Remove os anúncios e dobra os créditos de toda partida', S.passe ? 'ATIVO' : reais(LOJA.passe), !S.teste);
 }
 function naLoja(k) {
-  if (k === 'login') { const n = diaLogin(); if (!n) return; const p = LOJA.login[n - 1]; aviso(`Dia ${n}: +${premio(p)}`); S.cred += Math.floor((p.cred || 0) * F.fatorGrau(S.grauMax)); S.dia += p.dia || 0; S.login = { dia: n, data: data() }; }
+  if (k === 'login') { const n = diaLogin(); if (!n) return; const p = LOJA.login[n - 1]; aviso(`Dia ${n}: +${premio(p)}`); S.cred += Math.floor((p.cred || 0) * F.creditoGrau(S.grauMax)); S.dia += p.dia || 0; S.login = { dia: n, data: data() }; }
   else if (k === 'anuncio') return restaAnun() > 0 && anuncio(() => {
     const A = LOJA.anuncio, d = A.min + Math.floor(Math.random() * (A.max - A.min + 1)); S.anun = { data: data(), n: LOJA.anuncio.porDia - restaAnun() + 1 }; S.dia += d;
     aviso(`+${d} ${d === 1 ? 'diamante' : 'diamantes'}`); som('compra'); salvar(true); tudo();

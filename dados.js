@@ -22,10 +22,11 @@ const DADOS = (() => {
   const ECON = {
     porAbate: 16, porOnda: 40,        // SUPRIMENTOS (AJUSTE)
     // Pedido do Diego (30/12/2026): os suprimentos acompanham a vida dos inimigos, para dar para comprar nas ondas e graus altos.
-    // São expoentes: supGrau sobre o fator do grau, supOnda sobre o crescimento da vida por onda. 0 = sem efeito.
+    // São expoentes: supGrau sobre o fator de prêmios do grau, supOnda sobre o crescimento da vida por onda. 0 = sem efeito.
     supGrau: .6, supOnda: 3,
     creditoPorOnda: 20,               // basePartida = 20 × onda (AJUSTE, ver GDD 7.1)
     porGrau: .8, porGrauAlto: 1.2, grauAlto: 10, // fator do grau (créditos, vida e ataque dos inimigos): +0,8x por grau, e +1,2x do grau 10 em diante
+    bonusGrau: [[20, 2], [30, 3]],    // pedido do Diego (30/12/2026): do grau 20 em diante os prêmios sobem 2x por grau, e do 30 em diante 3x. Os inimigos seguem em 1,2x
     pesoGratis: 1,                    // na partida os níveis grátis também encarecem: 10 valem 2 compras, 100 valem 9, 1.000 valem 31 (AJUSTE). 0 = não contam
     curvaPart: 1.12,                  // na partida o preço começa no do nível 1 e sobe 12% por compra (AJUSTE, era 18%)
     curva: 1.18,                      // GDD 8.5
@@ -245,7 +246,8 @@ const DADOS = (() => {
     pesoGrau: g => Math.min(1, DIFICULDADE.inicio + (1 - DIFICULDADE.inicio) * (g - 1) / (DIFICULDADE.grauCheio - 1)),
     vidaInimigo: (onda, g) => (1 + DIFICULDADE.vidaLinha * onda) * Math.pow(DIFICULDADE.vidaOnda, onda * F.pesoGrau(g)) * F.vidaGrau(g),
     danoInimigo: (onda, g) => (1 + DIFICULDADE.danoLinha * onda) * Math.pow(DIFICULDADE.danoOnda, onda * F.pesoGrau(g)) * F.ataqueGrau(g),
-    creditoGrau: g => F.fatorGrau(g),
+    // multiplicador dos prêmios (CRÉDITOS e, com o expoente supGrau, SUPRIMENTOS): igual ao dos inimigos até o grau 19, maior depois
+    creditoGrau: g => ECON.bonusGrau.reduce((v, [de, x], i, l) => v + (x - ECON.porGrauAlto) * Math.max(0, Math.min(g, i + 1 < l.length ? l[i + 1][0] - 1 : g) - de + 1), F.fatorGrau(g)),
     descontoGrau: g => g < 30 ? 0 : Math.min(.2, (g - 29) * .01),
     creditos: (onda, g) => ECON.creditoPorOnda * onda * (1 + .02 * onda) * F.creditoGrau(g),
     // inimigos por onda: param em TORRE.maxOnda, e o que faltaria vira força (vida, dano e prêmio) de cada um, para o jogo não pesar
@@ -272,7 +274,7 @@ const DADOS = (() => {
       return p.map((v, i) => i ? v * (100 - comum) / (100 - resto) : comum);
     },
     // suprimentos por inimigo: sobem com o fator do grau e com o crescimento da vida por onda (sem contar a parte linear)
-    supInimigo: (onda, g) => Math.pow(F.fatorGrau(g), ECON.supGrau) * Math.pow(DIFICULDADE.vidaOnda, onda * F.pesoGrau(g) * ECON.supOnda),
+    supInimigo: (onda, g) => Math.pow(F.creditoGrau(g), ECON.supGrau) * Math.pow(DIFICULDADE.vidaOnda, onda * F.pesoGrau(g) * ECON.supOnda),
     velMax: n => 1 + .5 * n,
     custoPesq: (u, n) => u && (u.pesq || u.tipo === 'conta') ? F.custo(u, n, 'pesq') : u ? u.custo * PESQ.custoItem * Math.pow(PESQ.curvaItem, u.passo ? (n + 1) * PESQ.degrau : u.pesqSoma ? Math.min(n + 1, 50) : n + 1)
       * (u.pesqSoma ? Math.pow(1.25, Math.max(0, n - 49)) : 1) /* melhorias gratuitas: muito caras depois do nível 50 */ : PESQ.custoBase * Math.pow(ECON.curva, n + 1),

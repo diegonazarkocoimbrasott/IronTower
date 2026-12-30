@@ -23,7 +23,8 @@ test('suprimentos: quanto mais raro, mais paga, e acompanham a vida dos inimigos
   ok.ok(Math.abs(F.supInimigo(1, 1) - 1) < .01); ok.ok(F.supInimigo(100, 26) > F.supInimigo(100, 1)); ok.ok(F.supInimigo(5000, 1) > 1000);
 });
 test('fator do grau: +0,8x por grau até o 9 e +1,2x do 10 em diante', () => {
-  ok.equal(F.ataqueGrau(50).toFixed(2), '56.60'); ok.equal(F.vidaGrau(50).toFixed(2), '56.60'); ok.equal(F.creditoGrau(30).toFixed(2), '32.60'); ok.equal(F.creditoGrau(50).toFixed(2), '56.60');
+  ok.equal(F.ataqueGrau(50).toFixed(2), '56.60'); ok.equal(F.vidaGrau(50).toFixed(2), '56.60'); ok.equal(F.creditoGrau(30).toFixed(2), '42.40'); ok.equal(F.creditoGrau(50).toFixed(2), '102.40');
+  for (let g = 1; g < 50; g++) { if (g < 20) ok.equal(F.creditoGrau(g), F.fatorGrau(g)); ok.equal((F.creditoGrau(g + 1) - F.creditoGrau(g)).toFixed(2), g < 9 ? '0.80' : g < 19 ? '1.20' : g < 29 ? '2.00' : '3.00'); }
 });
 test('GDD 8.5 e 13.1: custo e tempo', () => { ok.equal(Math.round(F.custo(M.PORID.dano, 0)), 118); const h = n => F.segPesq(n - 1, 0) / 3600;
   ok.equal(h(1) * 60, 5); ok.equal((h(10) * 60).toFixed(1), '10.0'); ok.equal(h(49).toFixed(1), '3.4'); ok.equal(h(60).toFixed(1), '18.2'); ok.equal((h(80) / 24).toFixed(1), '16.5'); ok.equal(Math.round(h(100) / 24), 360);
@@ -152,7 +153,7 @@ test('créditos de cada grau são os do grau 1 vezes o multiplicador', () => {
   const s = save({ perm: { mElim: 10, mOnda: 10 } }), feito = g => { const b = M.nova(s, g); b.onda = 121; b.credExtra = 777; return M.extrato(b); }, um = feito(1);
   ok.ok(um.total > 0);
   for (let g = 1; g <= 50; g++) { const x = feito(g); ok.equal(x.total, Math.floor((um.ondas + um.bonus) * F.creditoGrau(g))); }
-  ok.deepEqual([2, 11, 25, 30, 50].map(g => F.creditoGrau(g).toFixed(2)), ['1.80', '9.80', '26.60', '32.60', '56.60']);
+  ok.deepEqual([2, 11, 25, 30, 50].map(g => F.creditoGrau(g).toFixed(2)), ['1.80', '9.80', '31.40', '42.40', '102.40']);
 });
 
 test('só existem Suprimentos e Créditos: nenhum item fala em dinheiro ou moeda', () => {
