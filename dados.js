@@ -40,7 +40,8 @@ const DADOS = (() => {
   // vidaOnda e danoOnda multiplicam a cada onda (1,01 = 2,7x na onda 100, 19,8x na 300).
   // O efeito começa fraco no grau 1 (partidas de milhares de ondas) e cresce até 100% no grau 25 (inicio e grauCheio).
   // Assim o grau pesa de dois jeitos: fator do grau em vida, ataque e créditos (porGrau e porGrauAlto) e ondas que apertam mais rápido.
-  const DIFICULDADE = { vidaLinha: .17, danoLinha: .12, vidaOnda: 1.01, danoOnda: 1.0075, inicio: .08, grauCheio: 25 };
+  // Pedido do Diego (30/12/2026): abrir os graus altos é mais difícil. Depois do grauDuro, vida e ataque ganham mais 12% por grau, acumulados.
+  const DIFICULDADE = { grauDuro: 20, durezaGrau: 1.12, vidaLinha: .17, danoLinha: .12, vidaOnda: 1.01, danoOnda: 1.0075, inicio: .08, grauCheio: 25 };
 
   // Pedido do Diego (30/12/2026): do Tanque ao Colosso, vida e dano são maiores que no GDD, e ganho (SUPRIMENTOS e bônus) segue a raridade.
   // GDD 3.3 e 5.2. vel em unidades por segundo. arte = arquivo em arte/
@@ -241,8 +242,8 @@ const DADOS = (() => {
     // Pedido do Diego (30/12/2026): o mesmo fator para ataque e vida dos inimigos e para os créditos.
     // +0,8x por grau até o 9 (7,4x) e +1,2x por grau do 10 (8,6x) em diante.
     fatorGrau: g => 1 + ECON.porGrau * (Math.min(g, ECON.grauAlto - 1) - 1) + ECON.porGrauAlto * Math.max(0, g - ECON.grauAlto + 1),
-    ataqueGrau: g => F.fatorGrau(g),
-    vidaGrau: g => F.fatorGrau(g),
+    vidaGrau: g => F.fatorGrau(g) * Math.pow(DIFICULDADE.durezaGrau, Math.max(0, g - DIFICULDADE.grauDuro)),
+    ataqueGrau: g => F.vidaGrau(g),
     pesoGrau: g => Math.min(1, DIFICULDADE.inicio + (1 - DIFICULDADE.inicio) * (g - 1) / (DIFICULDADE.grauCheio - 1)),
     vidaInimigo: (onda, g) => (1 + DIFICULDADE.vidaLinha * onda) * Math.pow(DIFICULDADE.vidaOnda, onda * F.pesoGrau(g)) * F.vidaGrau(g),
     danoInimigo: (onda, g) => (1 + DIFICULDADE.danoLinha * onda) * Math.pow(DIFICULDADE.danoOnda, onda * F.pesoGrau(g)) * F.ataqueGrau(g),

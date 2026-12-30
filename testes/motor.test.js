@@ -23,7 +23,8 @@ test('suprimentos: quanto mais raro, mais paga, e acompanham a vida dos inimigos
   ok.ok(Math.abs(F.supInimigo(1, 1) - 1) < .01); ok.ok(F.supInimigo(100, 26) > F.supInimigo(100, 1)); ok.ok(F.supInimigo(5000, 1) > 1000);
 });
 test('fator do grau: +0,8x por grau até o 9 e +1,2x do 10 em diante', () => {
-  ok.equal(F.ataqueGrau(50).toFixed(2), '56.60'); ok.equal(F.vidaGrau(50).toFixed(2), '56.60'); ok.equal(F.creditoGrau(30).toFixed(2), '42.40'); ok.equal(F.creditoGrau(50).toFixed(2), '102.40');
+  ok.equal(F.fatorGrau(50).toFixed(2), '56.60'); ok.equal(F.vidaGrau(20), F.fatorGrau(20)); ok.equal(F.ataqueGrau(50), F.vidaGrau(50));
+  for (let g = 20; g < 50; g++) ok.ok(F.vidaGrau(g + 1) > 1.12 * F.vidaGrau(g), 'cada grau acima do 20 é bem mais duro'); ok.equal(F.creditoGrau(30).toFixed(2), '42.40'); ok.equal(F.creditoGrau(50).toFixed(2), '102.40');
   for (let g = 1; g < 50; g++) { if (g < 20) ok.equal(F.creditoGrau(g), F.fatorGrau(g)); ok.equal((F.creditoGrau(g + 1) - F.creditoGrau(g)).toFixed(2), g < 9 ? '0.80' : g < 19 ? '1.20' : g < 29 ? '2.00' : '3.00'); }
 });
 test('GDD 8.5 e 13.1: custo e tempo', () => { ok.equal(Math.round(F.custo(M.PORID.dano, 0)), 118); const h = n => F.segPesq(n - 1, 0) / 3600;

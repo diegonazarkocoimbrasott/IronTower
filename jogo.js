@@ -268,7 +268,7 @@ function moedas() { $('m-cred').textContent = num(S.cred); $('m-dia').textConten
 function desenhaGrau() {
   const g = S.grau, livre = g <= S.grauMax;
   $('g-nome').textContent = 'Grau ' + g; $('g-info').textContent = `Créditos ${nf2.format(F.creditoGrau(g))}x · recorde: ${S.rec[g] ? 'onda ' + S.rec[g] : 'nenhum'}`;
-  $('g-req').textContent = livre ? (g === S.grauMax && g < 50 ? `Onda ${ECON.ondaDesbloqueio} abre o grau ${g + 1} e dá ${ECON.diamantesPorGrau} diamantes` : `Vida e ataque dos inimigos: ${nf2.format(F.fatorGrau(g))}x`) : `Bloqueado: alcance a onda ${ECON.ondaDesbloqueio} no grau ${g - 1}`;
+  $('g-req').textContent = livre ? (g === S.grauMax && g < 50 ? `Inimigos ${num(F.vidaGrau(g))}x · onda ${ECON.ondaDesbloqueio} abre o grau ${g + 1} e dá ${ECON.diamantesPorGrau} diamantes` : `Vida e ataque dos inimigos: ${num(F.vidaGrau(g))}x`) : `Bloqueado: alcance a onda ${ECON.ondaDesbloqueio} no grau ${g - 1}`;
   $('b-iniciar').disabled = !livre; $('g-menos').disabled = g <= 1; $('g-mais').disabled = g >= Math.min(50, S.grauMax + 1);
 }
 function seg(id, ops, atual, fn) {
