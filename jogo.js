@@ -97,7 +97,7 @@ let ramo = { perm: 'ataque', bat: 'ataque' }, qtd = { perm: 1, bat: 1 }, aba = '
 // quantas atualizações o item aceita: 10.000, ou menos se o valor chega antes ao teto (GDD 8.4)
 function nivelTeto(u, modo) {
   const topo = (u.id === 'orbR' ? alcance() : u.cap) - 1e-9, pe = S.perm[u.id] || 0, cheio = n => u.tipo !== 'tempo' && (modo === 'perm' ? total(u, n, 0) : total(u, pe, n)) >= topo;
-  let a = 0, b = F.nivelMax(u); if (!cheio(b)) return b;
+  let a = 0, b = F.nivelMax(u) - (modo === 'perm' ? 0 : pe); if (!cheio(b)) return b;
   while (a < b) { const m = (a + b) >> 1; if (cheio(m)) b = m; else a = m + 1; }
   return a;
 }
@@ -106,7 +106,7 @@ function plano(modo, u) {              // quanto a compra leva e quanto custa
   const outro = u.tipo !== 'conta' ? 0 : nivelP(u.id) + (modo === 'bat' ? S.perm[u.id] || 0 : S.ativas.some(a => a.id === u.id) ? 1 : 0);   // unidades já usadas do total
   const teto = u.tipo === 'conta' ? F.nivelMax(u) - outro : nivelTeto(u, modo), k = modo === 'perm' ? desconto() : 1, quer = qtd[modo];
   let n = n0, tot = 0;
-  while (n < teto && n - n0 < (quer || 500)) { const c = F.custo(u, modo === 'perm' ? n + outro : n, modo === 'perm' ? 'perm' : 'part') * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
+  while (n < teto && n - n0 < (quer || 500)) { const c = (modo === 'perm' ? F.custo(u, n + (u.tipo === 'conta' ? outro : 0), 'perm') : F.custo(u, n, 'part', MOTOR.doHub(S, u))) * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
   return { n0, qtd: n - n0, tot, teto: Math.max(teto, n0), max: n0 >= teto, pode: n > n0 && tot <= caixa };
 }
 function compra(modo, u) {
@@ -162,7 +162,7 @@ function valores(modo) {
   for (const b of el.querySelectorAll('[data-up]')) {
     const u = MOTOR.PORID[b.dataset.up], p = plano(modo, u), pe = S.perm[u.id] || 0, pa = modo === 'bat' ? p.n0 : 0;
     const v = val(u, total(u, pe, pa)), d = val(u, modo === 'bat' ? total(u, pe, pa + p.qtd) : total(u, pe + p.qtd, 0));
-    const t = (u.tipo === 'conta' ? `${v} de ${u.cap}` : p.teto ? `Nível ${nf.format(p.n0)} de ${nf.format(p.teto)} · ${v}` : `Completo pelo permanente · ${v}`) + (p.max || v === d ? '' : ` → ${d}`), c = p.max ? 'MÁX' : num(Math.ceil(p.tot)) + (p.qtd > 1 ? ` (+${p.qtd})` : '');
+    const t = (u.tipo === 'conta' ? `${v} de ${u.cap}` : `Nível ${nf.format(p.n0 + (modo === 'bat' ? pe : 0))} de ${nf.format(p.teto + (modo === 'bat' ? pe : 0))} · ${v}`) + (p.max || v === d ? '' : ` → ${d}`), c = p.max ? 'MÁX' : num(Math.ceil(p.tot)) + (p.qtd > 1 ? ` (+${p.qtd})` : '');
     if (b.children[1].textContent !== t) b.children[1].textContent = t;
     if (b.children[2].textContent !== c) b.children[2].textContent = c;
     b.classList.toggle('sem', !p.pode && !p.max); b.classList.toggle('max', p.max);
@@ -183,9 +183,9 @@ function desenhaDesb() {
 function efeitoP(u) {                   // o que a pesquisa do item já dá e o que o próximo nível dá
   const n = nivelP(u.id), pe = S.perm[u.id] || 0, max = n >= PESQ.niveis;
   if (u.tipo === 'conta') { const t = total(u, pe, 0); return `${t} de ${u.cap} no total do jogo · ` + (t >= u.cap ? 'completo' : `cada nível dá +1`); }
-  if (!F.valor(u, pe, 0)) return 'Só rende depois do 1º nível permanente';
+  if (!F.valor(u, pe, 0)) return 'Só rende depois do 1º nível do item';
   const p = x => nf1.format(x * PESQ.ganho * 100) + '%', fino = v => v >= 1e4 ? num(v) : u.f[0] === '%' ? nf2.format(v * 100) + '%' : 'nu'.includes(u.f) ? nf2.format(v) : val(u, v), a = fino(total(u, pe, 0, n)), b = fino(total(u, pe, 0, n + 1));
-  return `+${p(n)}` + (max ? '' : ` → +${p(n + 1)}`) + ` sobre o permanente · ${a}` + (max || a === b ? '' : ` → ${b}`);
+  return `+${p(n)}` + (max ? '' : ` → +${p(n + 1)}`) + ` do valor · ${a}` + (max || a === b ? '' : ` → ${b}`);
 }
 function desenhaPesq() {
   const prox = PESQ.slots[S.slots - PESQ.slotsGratis];

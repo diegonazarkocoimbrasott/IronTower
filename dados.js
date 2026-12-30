@@ -7,11 +7,16 @@ const DADOS = (() => {
   // Usamos a fórmula. Os outros ganhos percentuais da tabela sobem na mesma proporção.
   const ESCALA_GANHO = 10;
 
+  // Pedido do Diego (30/12/2026): um nível só por item. A partida começa no nível comprado no hub, e um nível
+  // vale o mesmo nos dois lugares (o GDD 8 dava 0,5 ao permanente e 1 à partida; 0,8 mantém o ritmo anterior).
+  const FORCA_NIVEL = .8;
+
   const TORRE = { ondaSeg: 8, spawnSeg: 5, raioTorre: 34, folgaSpawn: 110, vidaBase: 1000 };
   const ECON = {
-    porAbate: 14, porOnda: 40,        // SUPRIMENTOS (AJUSTE)
+    porAbate: 16, porOnda: 40,        // SUPRIMENTOS (AJUSTE)
     creditoPorOnda: 20,               // basePartida = 20 × onda (AJUSTE, ver GDD 7.1)
     curva: 1.18,                      // GDD 8.5
+    curvaHub: 1.065,                  // na partida, cada nível já comprado no hub encarece o preço em 6,5% (AJUSTE)
     creditoAbate: 2, creditoOnda: 40, // CRÉDITOS extras de Moedas por Eliminação e por Onda, com 100% (AJUSTE)
     diamantesPorGrau: 100,            // GDD 6.3
     ondaDesbloqueio: 100,             // GDD 6.3
@@ -52,7 +57,7 @@ const DADOS = (() => {
   ];
 
   // tipo: mult = b×(1+g×N) | soma = b+g×N | conta = b+níveis | tempo = b÷(1+g×N)
-  // N = nível permanente × 0,5 + nível da partida (GDD 8). g já inclui ESCALA_GANHO quando E().
+  // N = (nível do hub + níveis comprados na partida) × FORCA_NIVEL. g já inclui ESCALA_GANHO quando E().
   // lib = preço em CRÉDITOS para liberar o item (0 = já começa aberto). Também dá para pagar em DIAMANTES.
   // pai = item que libera este junto. Cada item tem a própria pesquisa, que abre com a liberação.
   const E = x => x * ESCALA_GANHO / 100;
@@ -130,7 +135,7 @@ const DADOS = (() => {
   const dec = x => x.toFixed(1).replace('.', ',');
   const PESQ = {
     niveis: 100,
-    ganho: .005,          // cada nível soma 0,5% do valor permanente do item
+    ganho: .005,          // cada nível soma 0,5% do valor melhorado do item
     custoItem: .4, curvaItem: 1.10, // custo = 40% da base do item × 1,10^nível (AJUSTE)
     custoBase: 40,        // pesquisas gerais, com a curva 1,18
     creditosPorDiamante: 200, // preço de liberação em diamantes = créditos ÷ 200 (AJUSTE)
@@ -148,7 +153,11 @@ const DADOS = (() => {
   };
 
   const F = {
-    custo: (u, nivel, modo = 'part') => u.tipo === 'conta' ? u.custo * UNID[modo].mult * Math.pow(UNID[modo].curva, nivel) : u.custo * Math.pow(ECON.curva, nivel + 1),
+    // nivel = níveis já comprados neste lugar. hub = níveis (ou unidades) que o item já traz para a partida.
+    custo(u, nivel, modo = 'part', hub = 0) {
+      if (u.tipo === 'conta') return u.custo * UNID[modo].mult * Math.pow(UNID[modo].curva, nivel + hub);
+      return u.custo * Math.pow(ECON.curva, nivel + 1) * Math.pow(ECON.curvaHub, hub);
+    },
     ataqueGrau: g => 1 + .35 * (g - 1),
     vidaGrau: g => 1 + .30 * (g - 1),
     pesoGrau: g => Math.min(1, DIFICULDADE.inicio + (1 - DIFICULDADE.inicio) * (g - 1) / (DIFICULDADE.grauCheio - 1)),
@@ -169,15 +178,15 @@ const DADOS = (() => {
     segPesq: (n, crono, u) => (u && u.tipo === 'conta' ? UNID.pesq.seg * Math.pow(UNID.pesq.segCurva, n) : F.segNivel(n + 1)) * (1 - .005 * crono),
     acelerar: seg => Math.max(1, Math.ceil(10 * Math.pow(seg / 3600, .85))),
     nivelMax: u => u.tipo === 'conta' ? u.cap - u.b : NIVEL_MAX,
-    // valor final do item: permanente + partida + pesquisa. A pesquisa rende sobre o valor permanente.
+    // valor final do item: a pesquisa rende uma % sobre o valor já melhorado (hub + partida)
     total(u, perm, part, pesq = 0) {
       const v = F.valor(u, perm, part);
       if (u.tipo === 'conta') return Math.min(u.cap, v + pesq);
       if (u.tipo === 'tempo') return v / (1 + PESQ.ganho * pesq);
-      return Math.min(u.cap, v + F.valor(u, perm, 0) * PESQ.ganho * pesq);
+      return Math.min(u.cap, v * (1 + PESQ.ganho * pesq));
     },
     valor(u, perm, part) {
-      const N = perm * .5 + part;
+      const N = (perm + part) * FORCA_NIVEL;
       if (u.tipo === 'conta') return Math.min(u.cap, u.b + perm + part);
       if (u.tipo === 'soma') return Math.min(u.cap, u.b + u.g * N);
       if (u.tipo === 'tempo') return u.b / (1 + u.g * N);

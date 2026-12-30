@@ -26,12 +26,14 @@ const MOTOR = (() => {
     b.s = s;
     if (antes && s.hp > antes) b.hp += s.hp - antes;
   }
-  function custo(b, u) { return F.custo(u, b.part[u.id] || 0); }
+  // níveis (ou unidades) que o item já traz do hub para a partida
+  const doHub = (save, u) => (save.perm[u.id] || 0) + (u.tipo === 'conta' ? (save.pesq || {})[u.id] || 0 : 0);
+  function custo(b, u) { return F.custo(u, b.part[u.id] || 0, 'part', doHub(b.save, u)); }
   // item que já chegou ao teto de valor não pode mais ser comprado
   const noTeto = (b, u) => u.tipo !== 'conta' && u.tipo !== 'tempo' && b.s[u.id] >= (u.id === 'orbR' ? b.s.alc : u.cap) - 1e-9;
   function comprar(b, u) {
     const n = b.part[u.id] || 0, c = custo(b, u);
-    if (!liberado(b.save, u) || n + (u.tipo === 'conta' ? (b.save.perm[u.id] || 0) + ((b.save.pesq || {})[u.id] || 0) : 0) >= F.nivelMax(u) || b.sup < c || noTeto(b, u)) return false;
+    if (!liberado(b.save, u) || n + doHub(b.save, u) >= F.nivelMax(u) || b.sup < c || noTeto(b, u)) return false;
     b.sup -= c; b.part[u.id] = n + 1; recalc(b);
     return true;
   }
@@ -40,7 +42,7 @@ const MOTOR = (() => {
   function melhoriasGratis(b) {
     for (const [ramo, g] of [['ataque', 'gAta'], ['defesa', 'gDef'], ['economia', 'gEco']]) {
       if (Math.random() >= b.s[g]) continue;
-      const us = UPGRADES.filter(u => u.ramo === ramo && u.tipo !== 'conta' && liberado(b.save, u) && !noTeto(b, u) && (b.part[u.id] || 0) < F.nivelMax(u));
+      const us = UPGRADES.filter(u => u.ramo === ramo && u.tipo !== 'conta' && liberado(b.save, u) && !noTeto(b, u) && (b.part[u.id] || 0) + doHub(b.save, u) < F.nivelMax(u));
       if (!us.length) continue;
       const u = us[Math.floor(Math.random() * us.length)];
       b.part[u.id] = (b.part[u.id] || 0) + 1; b.gratis.push(u.id); recalc(b);
@@ -204,6 +206,6 @@ const MOTOR = (() => {
     if (b.sons.length > 20) b.sons.length = 20;
   }
   const creditos = b => Math.floor(F.creditos(Math.max(0, b.onda - 1), b.grau) + b.credExtra);
-  return { nova, passo, recalc, comprar, custo, liberado, creditos, PORID, ORB_MIN };
+  return { nova, passo, recalc, comprar, custo, liberado, creditos, PORID, ORB_MIN, doHub };
 })();
 if (typeof module !== 'undefined') module.exports = MOTOR;

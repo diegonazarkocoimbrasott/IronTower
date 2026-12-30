@@ -40,12 +40,16 @@ test('tiro sai com o crítico já sorteado e gera golpe e número ao atingir', (
   for (let i = 0; i < 900; i++) { M.passo(b, 1 / 60); for (const f of b.fx) if (f.k === 'golpe' || f.k === 'num') vistos.add(f.k + f.crit); }
   for (const v of ['golpe0', 'golpe1', 'num0', 'num1']) ok.ok(vistos.has(v), v);
 });
-test('pesquisa rende uma pequena % sobre o valor permanente', () => {
-  const u = M.PORID.dano, p = F.valor(u, 10, 0);
-  ok.equal(F.total(u, 10, 0, 0), p); ok.equal(F.total(u, 10, 0, 20).toFixed(6), (p * 1.1).toFixed(6));
-  ok.equal((F.total(u, 10, 5, 20) - F.valor(u, 10, 5)).toFixed(6), (p * .1).toFixed(6), 'não multiplica o nível da partida');
+test('pesquisa rende uma pequena % sobre o valor melhorado, com hub e partida', () => {
+  const u = M.PORID.dano, p = F.valor(u, 10, 5);
+  ok.equal(F.total(u, 10, 5, 0), p); ok.equal(F.total(u, 10, 5, 20).toFixed(6), (p * 1.1).toFixed(6));
   ok.equal(F.total(M.PORID.critC, 9999, 0, 100), .75, 'respeita o teto');
-  ok.equal(M.nova(save({ perm: { dano: 10 }, pesq: { dano: 20 } }), 1).s.dano.toFixed(6), (p * 1.1).toFixed(6));
+  ok.equal(M.nova(save({ perm: { dano: 10 }, pesq: { dano: 20 } }), 1).s.dano.toFixed(6), (F.valor(u, 10, 0) * 1.1).toFixed(6));
+});
+test('nível único: o nível vale o mesmo no hub e na partida, e nível maior custa mais', () => {
+  const u = M.PORID.dano; ok.equal(F.valor(u, 12, 0), F.valor(u, 7, 5));
+  const c = n => M.custo(M.nova(save({ perm: { dano: n } }), 1), u);
+  ok.equal(Math.round(c(0)), 118); for (let n = 1; n < 60; n++) ok.ok(c(n) > c(n - 1)); ok.equal(Math.round(c(41)), Math.round(118 * 1.065 ** 41));
 });
 test('liberação depende só do pagamento, e abre os itens ligados', () => {
   for (const u of D.UPGRADES) if (u.lib) { ok.ok(!M.liberado(save(), u), u.id); ok.ok(M.liberado(save({ lib: { [u.id]: true } }), u), u.id); ok.ok(F.libDia(u) > 0); }
@@ -67,7 +71,7 @@ test('orbes: distância até o alcance do ataque, posição escolhida e dano pr�
   ok.equal(s({ orbPos: 0 }).s.orbPos, M.ORB_MIN);
   const dano = perm => { const b = s({ perm }); b.recarga = 1e9;   // só os orbes atacam
      let v = 0; while (!v && b.onda < 2) { const a = b.ini.map(e => [e, e.vida]); M.passo(b, 1 / 60); for (const [e, x] of a) if (e.vida < x) v = x - e.vida; } return v; };
-  ok.equal(dano({}).toFixed(3), '68.000'); ok.equal(dano({ orbD: 20 }).toFixed(3), '136.000');
+  ok.equal(dano({}).toFixed(3), '68.000'); ok.equal(dano({ orbD: 20 }).toFixed(3), '176.800');
 });
 test('item no teto de valor não cobra mais', () => {
   const b = M.nova(save({ perm: { critC: 280 } }), 1); b.sup = 1e9;
