@@ -251,3 +251,11 @@ test('orbes: o último só abre no grau 20, no hub, na pesquisa e na partida', (
 test('rajada dura no máximo 3 s', () => {
   const u = M.PORID.rajD; ok.equal(F.total(u, 0, 0, 0), 1); ok.equal(F.total(u, 10, 0, 0), 2); ok.equal(F.total(u, 99, 99, 10), 3); ok.equal(F.total(u, 9, 0, 4), 3);
 });
+test('pesquisas encarecidas nunca ficam mais baratas nem mais rápidas que a curva normal', () => {
+  for (const g of D.GERAIS.filter(g => g.seg)) for (let n = 0; n < (g.niveis || 100); n++) {
+    const k = g.niveis ? Math.round((n + 1) * 100 / g.niveis) - 1 : n;
+    ok.ok(F.segPesq(n, 0, g) >= F.segPesq(k, 0), `${g.id} tempo ${n}`); if (!g.niveis) ok.ok(g.cred(n) >= F.custoPesq(null, n), `${g.id} preço ${n}`);
+  }
+  for (let n = 0; n < 100; n++) ok.ok(F.segPesq(n, 0, M.PORID.orbV) >= F.segPesq(n, 0), 'orbV ' + n);
+  const o = D.GERAIS.find(g => g.id === 'otimizacao'); ok.equal(o.cred(0), 50000); ok.equal(F.segPesq(0, 0, o), 12 * 3600);
+});

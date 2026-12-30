@@ -158,7 +158,7 @@ const DADOS = (() => {
   // Pedido do Diego (30/12/2026): como o orbe elimina na hora, cada um custa um absurdo e só dá para completar os 6 no grau 20.
   // grauFim = grau que abre a última unidade. part = [SUPRIMENTOS do 1º, × por unidade] na partida.
   POUCOS.orbQ = { grauFim: 20, hub: [1e6, 5], pesq: [1e6, 5, 3 * 86400, 2.5], part: [1e5, 10] };
-  POUCOS.orbV = { hub: [20000, 1.35], pesq: [10000, 1.1, 2 * 3600, 1.05] };
+  POUCOS.orbV = { hub: [20000, 1.35], pesq: [10000, 1.1, 2 * 3600, 1.0885] };
   for (const u of UPGRADES) if (POUCOS[u.id]) Object.assign(u, POUCOS[u.id]);
   // Pedido do Diego (30/12/2026): itens que não precisam de 10.000 níveis (hub + partida).
   const LIMITE = { critD: 100, esp: 100, velT: 50, orbV: 25, minD: 100, minR: 50, empF: 50, bDin: 100, dOnda: 100, mElim: 100, mOnda: 100 };
@@ -174,12 +174,13 @@ const DADOS = (() => {
   const GERAIS = [
     // Pedido do Diego (30/12/2026): Cronocompressão e Velocidade do Jogo demoram muito, e a primeira também é cara.
     // seg = tempo de cada nível, em segundos, no lugar da curva do GDD 13.1. Preços e tempos são AJUSTE.
-    { id: 'crono', nome: 'Cronocompressão', grau: 1, cred: n => 5000 * Math.pow(1.12, n), seg: n => 6 * 3600 * Math.pow(1.05, n), efeito: n => `Tempo das pesquisas −${dec(n * .5)}%` },
+    { id: 'crono', nome: 'Cronocompressão', grau: 1, cred: n => 5000 * Math.pow(1.127, n), seg: n => 6 * 3600 * Math.pow(1.077, n), efeito: n => `Tempo das pesquisas −${dec(n * .5)}%` },
     // Pedido do Diego (30/12/2026): a velocidade é o item de luxo da pesquisa, pago em CRÉDITOS e DIAMANTES juntos.
     // 18 níveis de +0,5x até o 10x do GDD (lá se chama Propulsão Temporal). Preços são AJUSTE.
-    { id: 'propulsao', nome: 'Velocidade do Jogo', grau: 10, niveis: 18, cred: n => 1e6 * Math.pow(1.6, n), dia: n => 100 * (n + 1), seg: n => 3 * 86400 * Math.pow(1.25, n),
+    { id: 'propulsao', nome: 'Velocidade do Jogo', grau: 10, niveis: 18, cred: n => 1e6 * Math.pow(1.6, n), dia: n => 100 * (n + 1), seg: n => 3 * 86400 * Math.pow(1.33, n),
       efeito: n => `Velocidade máxima ${dec(F.velMax(n))}x` + (n < 18 ? ` → ${dec(F.velMax(n + 1))}x` : '') },
-    { id: 'otimizacao', nome: 'Otimização de Recursos', grau: 30, efeito: n => `Custo dos permanentes −${dec(n * .4)}%` },
+    { id: 'otimizacao', nome: 'Otimização de Recursos', grau: 30, cred: n => 50000 * Math.pow(1.1, n), seg: n => 12 * 3600 * Math.pow(1.07, n),   // vale para todos os permanentes, por isso é cara (pedido do Diego, 30/12/2026)
+      efeito: n => `Custo dos permanentes −${dec(n * .4)}%` },
     // Minas internas (pedido do Diego, 30/12/2026): só existem pela pesquisa. A quantidade abre as outras três. AJUSTE nos valores.
     { id: 'miQ', nome: 'Quantidade de Minas Internas', ramo: 'defesa', grau: 10, niveis: 6, cred: n => 250000 * Math.pow(3, n),
       efeito: n => n ? `${n} de 6 minas` + (n < 6 ? ` → ${n + 1}` : '') : 'O 1º nível constrói a primeira mina interna' },
