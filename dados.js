@@ -87,7 +87,7 @@ const DADOS = (() => {
     U(A,'multiC','Chance de Multidisparo',175,'soma',.05,E(.05),.6,'%',18000),
     U(A,'multiA','Alvos de Multidisparo',250,'conta',2,1,8,'#',40000),
     U(A,'rajC','Chance de Rajada',160,'soma',.03,E(.04),.5,'%',22000),
-    U(A,'rajD','Duração de Rajada',120,'mult',1,E(.3),INF,'s',55000),
+    U(A,'rajD','Duração de Rajada',120,'mult',1,E(.3),3,'s',55000),
     U(A,'ricC','Chance de Ricochete',140,'soma',.05,E(.05),.6,'%',30000),
     U(A,'ricA','Alvos de Ricochete',225,'conta',1,1,6,'#',75000),
     U(A,'ricR','Alcance do Ricochete',130,'mult',80,E(.1),150,'u',0,'ricC'),
@@ -145,7 +145,7 @@ const DADOS = (() => {
   // soma um passo que se nota (passo, na unidade do item). niveis = hub + partida. AJUSTE nos valores.
   // A pesquisa deles também tem menos níveis: cada um vale PESQ.degrau níveis normais em ganho, preço e tempo.
   const POUCOS = {
-    rajD:  { passo: .2, niveis: 20, custo: 1000, curva: 1.45, hub: [12000, 1.45], pesq: [25000, 2.2, 12 * 3600, 2.08] },   // 1 s a 5 s
+    rajD:  { passo: .1, niveis: 10, custo: 1000, curva: 1.45, hub: [12000, 2.1], pesq: [25000, 2.2, 12 * 3600, 2.08] },   // 1 s a 2 s, e com pesquisa até 3 s (limite pedido pelo Diego, 30/12/2026)
     ricR:  { passo: 5,  niveis: 14, custo: 900,  curva: 1.5, hub: [10000, 1.5], pesq: [20000, 2.2, 12 * 3600, 2.08] },    // 80 a 150
     chqF:  { passo: -.4, niveis: 20, custo: 1000, curva: 1.45, hub: [12000, 1.45], pesq: [25000, 2.2, 12 * 3600, 2.08] },  // 10 s a 2 s
     muroT: { passo: -1, niveis: 15, custo: 1200, curva: 1.5, hub: [14000, 1.5], pesq: [30000, 2.2, 12 * 3600, 2.08] },    // 25 s a 10 s

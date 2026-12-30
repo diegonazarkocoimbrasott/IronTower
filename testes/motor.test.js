@@ -173,7 +173,7 @@ test('nenhum nível é descartável: cada um muda o valor que aparece na tela', 
     const a = F.valor(u, n - 1, 0), b = F.valor(u, n, 0); if (b >= u.cap && u.cap) break;
     ok.ok(Math.abs(b - a) >= min[u.f] * .999, `${u.nome}, nível ${n}: ${a} e ${b}`);
   }
-  for (const [id, niveis, fim] of [['rajD', 20, 5], ['ricR', 14, 150], ['chqF', 20, 2], ['muroT', 15, 10]]) {
+  for (const [id, niveis, fim] of [['rajD', 10, 2], ['ricR', 14, 150], ['chqF', 20, 2], ['muroT', 15, 10]]) {
     const u = M.PORID[id]; ok.equal(F.nivelMax(u), niveis); ok.ok(Math.abs(F.valor(u, niveis, 0) - fim) < 1e-9); ok.ok(F.custo(u, 0) > 1000); ok.equal(F.pesqMax(u), 10);
     ok.ok(Math.abs(F.bonusItem(u, 10) - F.bonusPesq(100)) < 1e-9);
   }
@@ -245,4 +245,7 @@ test('orbes: o último só abre no grau 20, no hub, na pesquisa e na partida', (
   const u = M.PORID.orbQ, compra = grauMax => { const b = M.nova(save({ grauMax, lib: { orbQ: true }, perm: { orbQ: 4 } }), 1); b.sup = 1e12; M.comprar(b, u); return b.s.orbQ; };
   ok.equal(compra(19), 5); ok.equal(compra(20), 6); ok.equal(F.nivelMax(u, 19), 4); ok.equal(F.nivelMax(u, 20), 5); ok.equal(F.nivelMax(M.PORID.multiA, 1), 6);
   ok.equal(M.nova(save({ grauMax: 5, lib: { orbQ: true }, perm: { orbQ: 3 }, pesq: { orbQ: 2 } }), 1).s.orbQ, 6, 'quem já tem continua com os 6');
+});
+test('rajada dura no máximo 3 s', () => {
+  const u = M.PORID.rajD; ok.equal(F.total(u, 0, 0, 0), 1); ok.equal(F.total(u, 10, 0, 0), 2); ok.equal(F.total(u, 99, 99, 10), 3); ok.equal(F.total(u, 9, 0, 4), 3);
 });
