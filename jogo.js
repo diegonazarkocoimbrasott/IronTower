@@ -72,7 +72,7 @@ async function ligarNuvem() {
 const nf = new Intl.NumberFormat('pt-BR'), nf1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }), nf2 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 const num = x => x >= 1e6 ? x.toExponential(2).replace('.', ',').replace('e+', 'e') : nf.format(Math.floor(x));
 const curto = x => x >= 1e6 ? num(x) : x >= 1e4 ? nf1.format(x / 1e3) + 'k' : nf.format(Math.ceil(x));
-const val = (u, v) => ({ n: () => v < 100 ? nf1.format(v) : num(v), '%': () => nf1.format(v * 100) + '%', '%s': () => nf2.format(v * 100) + '% HP/s', x: () => nf2.format(v) + 'x',
+const val = (u, v) => ({ n: () => v < 100 ? nf1.format(v) : num(v), '%': () => nf1.format(v * 100) + '%', '%o': () => nf1.format(v * 100) + '% por onda', '%s': () => nf2.format(v * 100) + '% HP/s', x: () => nf2.format(v) + 'x',
   '/s': () => nf2.format(v) + '/s', s: () => nf1.format(v) + ' s', u: () => nf.format(Math.round(v)), r: () => nf2.format(v), '#': () => nf.format(v) })[u.f]();
 const dur = s => s < 60 ? Math.ceil(s) + ' s' : s < 3600 ? Math.floor(s / 60) + ' min ' + Math.floor(s % 60) + ' s' : s < 86400 ? nf1.format(s / 3600) + ' h' : nf1.format(s / 86400) + ' dias';
 function aviso(t, repete) { if (!repete && $('avisos').lastChild?.textContent === t) return; const p = document.createElement('p'); p.textContent = t; $('avisos').append(p); while ($('avisos').children.length > 3) $('avisos').firstChild.remove(); setTimeout(() => p.remove(), 3600); }
@@ -112,7 +112,7 @@ function plano(modo, u) {              // quanto a compra leva e quanto custa
 function compra(modo, u) {
   const p = plano(modo, u); if (!p.pode) return false;
   if (modo === 'perm') { S.cred -= p.tot; S.perm[u.id] = p.n0 + p.qtd; salvar(); }
-  else { let g = 0; for (let i = 0; i < p.qtd; i++) { const r = MOTOR.comprar(B, u); if (!r) break; if (r === 'gratis') g++; } if (g) aviso(`Grátis: ${u.nome} +${g} ${g > 1 ? 'níveis' : 'nível'}`, true); }
+  else for (let i = 0; i < p.qtd && MOTOR.comprar(B, u); i++);
   som('compra'); return true;
 }
 function libera(u, moeda) {              // abre o item no permanente e na pesquisa
@@ -290,6 +290,8 @@ function acabar(quis) {
 }
 let ondaVista = 0;
 function mudouOnda() {
+  for (const id of B.gratis) aviso(`Grátis nesta onda: ${nomeDe(id)} +1 nível`, true);
+  if (B.gratis.length) { B.gratis.length = 0; valores('bat'); }
   ondaVista = B.onda; $('h-onda').textContent = 'Onda ' + nf.format(B.onda);
   const p = F.pesos(B.onda + 1), soma = p.reduce((a, c) => a + c, 0); $('prox').lastElementChild.innerHTML = DADOS.TIPOS.map((t, i) => [t, p[i]]).filter(x => x[1]).map(([t, v]) => `<span><img src="arte/${t}.svg" alt="">${INIMIGOS[t].nome}<b>${Math.round(v / soma * 100)}%</b></span>`).join('') + ((B.onda + 1) % 10 ? '' : '<span>Mais um chefe</span>');
   if (B.onda % 10 === 0) aviso('Chefe nesta onda!');

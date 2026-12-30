@@ -8,7 +8,7 @@ const MOTOR = (() => {
   const ORB_MIN = 60;
   function nova(save, grau) {
     const b = {
-      grau, t: 0, onda: 0, tOnda: 0, fila: [], ini: [], proj: [], minas: [], fx: [], sons: [],
+      grau, t: 0, onda: 0, tOnda: 0, fila: [], ini: [], proj: [], minas: [], fx: [], sons: [], gratis: [],
       part: {}, sup: 0, supTotal: 0, abates: 0, credExtra: 0, nvAta: 0, nvVid: 0, recarga: 0, rajada: 0, orbAng: 0, tChq: 0, tMina: 0,
       reviv: 0, muro: 0, muroMorto: 0, mira: -Math.PI / 2, fim: false, id: 1, save, s: {},
     };
@@ -32,11 +32,19 @@ const MOTOR = (() => {
   function comprar(b, u) {
     const n = b.part[u.id] || 0, c = custo(b, u);
     if (!liberado(b.save, u) || n + (u.tipo === 'conta' ? (b.save.perm[u.id] || 0) + ((b.save.pesq || {})[u.id] || 0) : 0) >= F.nivelMax(u) || b.sup < c || noTeto(b, u)) return false;
-    const g = { ataque: 'gAta', defesa: 'gDef', economia: 'gEco' }[u.ramo];
-    const gratis = b.s.tem(g) && Math.random() < b.s[g];
-    if (!gratis) b.sup -= c;
-    b.part[u.id] = n + 1; recalc(b);
-    return gratis ? 'gratis' : true;
+    b.sup -= c; b.part[u.id] = n + 1; recalc(b);
+    return true;
+  }
+  // No início de cada onda, cada ramo tem a sua chance de dar +1 nível a um item aberto dele, sem custo.
+  // Itens contados (orbes, alvos, reviver) ficam de fora, porque cada unidade é cara de propósito.
+  function melhoriasGratis(b) {
+    for (const [ramo, g] of [['ataque', 'gAta'], ['defesa', 'gDef'], ['economia', 'gEco']]) {
+      if (Math.random() >= b.s[g]) continue;
+      const us = UPGRADES.filter(u => u.ramo === ramo && u.tipo !== 'conta' && liberado(b.save, u) && !noTeto(b, u) && (b.part[u.id] || 0) < F.nivelMax(u));
+      if (!us.length) continue;
+      const u = us[Math.floor(Math.random() * us.length)];
+      b.part[u.id] = (b.part[u.id] || 0) + 1; b.gratis.push(u.id); recalc(b);
+    }
   }
   function sorteia(onda) {
     const p = F.pesos(onda); let r = Math.random() * p.reduce((a, c) => a + c, 0);
@@ -51,6 +59,7 @@ const MOTOR = (() => {
       if (b.s.tem('recC') && Math.random() < b.s.recC) curar(b, b.s.hp * Math.min(b.s.recV, b.s.recM));
     }
     b.onda++; b.tOnda = 0;
+    melhoriasGratis(b);
     if (!b.s.tem('sAta') || Math.random() >= b.s.sAta) b.nvAta++;
     if (!b.s.tem('sVid') || Math.random() >= b.s.sVid) b.nvVid++;
     const n = F.qtd(b.onda), dt = TORRE.spawnSeg / n;

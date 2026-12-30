@@ -2,6 +2,10 @@ const test = require('node:test'), ok = require('node:assert/strict');
 const D = require('../dados.js'), M = require('../motor.js'), { F } = D;
 const save = (o = {}) => Object.assign({ perm: {}, lib: {} }, o);
 
+// a 1ª onda também sorteia melhorias grátis: aqui ela começa sempre sem nenhuma, para os testes não dependerem da sorte
+const semSorte = (f, r = Math.random) => { Math.random = () => .99; try { return f(); } finally { Math.random = r; } };
+const novaReal = M.nova; M.nova = (...a) => semSorte(() => novaReal(...a));
+
 test('GDD 8: 17 + 21 + 12 parâmetros, mais 2 de orbes', () => {
   const n = r => D.UPGRADES.filter(u => u.ramo === r).length;
   ok.deepEqual([n('ataque'), n('defesa'), n('economia')], [17, 23, 12]);
@@ -62,10 +66,19 @@ test('orbes: distância até o alcance do ataque, posição escolhida e dano pr�
   ok.equal(M.comprar(b, M.PORID.orbR), false, 'no limite, não cobra'); ok.ok(M.comprar(b, M.PORID.alc)); ok.equal(b.s.orbR, b.s.alc);
   ok.equal(s({ orbPos: 0 }).s.orbPos, M.ORB_MIN);
   const dano = perm => { const b = s({ perm }); b.recarga = 1e9;   // só os orbes atacam
-     let v = 0; while (!v && b.t < 30) { const a = b.ini.map(e => [e, e.vida]); M.passo(b, 1 / 60); for (const [e, x] of a) if (e.vida < x) v = x - e.vida; } return v; };
+     let v = 0; while (!v && b.onda < 2) { const a = b.ini.map(e => [e, e.vida]); M.passo(b, 1 / 60); for (const [e, x] of a) if (e.vida < x) v = x - e.vida; } return v; };
   ok.equal(dano({}).toFixed(3), '68.000'); ok.equal(dano({ orbD: 20 }).toFixed(3), '136.000');
 });
 test('item no teto de valor não cobra mais', () => {
   const b = M.nova(save({ perm: { critC: 280 } }), 1); b.sup = 1e9;
   ok.equal(b.s.critC, .75); ok.equal(M.comprar(b, M.PORID.critC), false); ok.equal(b.sup, 1e9);
+});
+test('melhoria grátis: sorteada a cada onda, nunca na compra', () => {
+  const s = save({ perm: { gAta: 5000, gDef: 5000, gEco: 5000 } }), b = M.nova(s, 1); b.s.hp = b.hp = 1e12;
+  ok.equal(b.s.gAta, .5); b.sup = 1e12;
+  for (let i = 0; i < 40; i++) { const x = b.sup, c = M.custo(b, M.PORID.hp); ok.ok(M.comprar(b, M.PORID.hp)); ok.equal(b.sup, x - c, 'toda compra cobra'); }
+  ok.equal(b.gratis.length, 0);
+  let ondas = 0, ganhos = 0, o = b.onda;
+  while (ondas < 60) { b.ini.length = 0; b.fila.length = 0; M.passo(b, 1 / 10); if (b.onda !== o) { o = b.onda; ondas++; ok.ok(b.gratis.length <= 3); ganhos += b.gratis.length; for (const id of b.gratis) { ok.notEqual(M.PORID[id].tipo, 'conta'); ok.ok(M.liberado(s, M.PORID[id])); } b.gratis.length = 0; } else ok.equal(b.gratis.length, 0); }
+  ok.ok(ganhos > 50 && ganhos < 130, 'cerca de 90 em 60 ondas com 50%, veio ' + ganhos);
 });
