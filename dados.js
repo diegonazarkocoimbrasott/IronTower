@@ -25,7 +25,8 @@ const DADOS = (() => {
   // fórmulas são lineares: no grau 11 a partida quase não acabava. 1 = sem efeito.
   // vidaOnda e danoOnda multiplicam a cada onda (1,008 = 2,2x na onda 100, 10,9x na 300).
   // O efeito começa pela metade no grau 1, para não pesar no início, e chega a 100% no grau 11.
-  const DIFICULDADE = { vidaOnda: 1.008, danoOnda: 1.006, inicio: .5, grauCheio: 11 };
+  // Acima do 11, cada grau ainda multiplica a vida por 1,12 e o dano por 1,10: é onde a pesquisa faz diferença.
+  const DIFICULDADE = { vidaOnda: 1.008, danoOnda: 1.006, inicio: .5, grauCheio: 11, vidaGrau: 1.12, danoGrau: 1.10 };
 
   // GDD 3.3 e 5.2. vel em unidades por segundo. arte = arquivo em arte/
   const INIMIGOS = {
@@ -134,7 +135,10 @@ const DADOS = (() => {
   const dec = x => x.toFixed(1).replace('.', ',');
   const PESQ = {
     niveis: 100,
-    ganho: .005,          // cada nível soma 0,5% do valor melhorado do item
+// Pedido do Diego (30/12/2026): a pesquisa é o diferencial de longo prazo e rende mais a cada nível.
+    // O 1º nível soma 0,5% do valor melhorado do item, e cada nível seguinte soma 0,05 ponto a mais que o anterior:
+    // nível 10 = +7,3%, 50 = +86%, 100 = +297%.
+    ganho: .005, ganhoPasso: .0005,
     custoItem: .4, curvaItem: 1.10, // custo = 40% da base do item × 1,10^nível (AJUSTE)
     custoBase: 40,        // pesquisas gerais, com a curva 1,18
     creditosPorDiamante: 200, // preço de liberação em diamantes = créditos ÷ 200 (AJUSTE)
@@ -159,9 +163,10 @@ const DADOS = (() => {
     },
     ataqueGrau: g => 1 + .35 * (g - 1),
     vidaGrau: g => 1 + .30 * (g - 1),
+    grausAcima: g => Math.max(0, g - DIFICULDADE.grauCheio),
     pesoGrau: g => Math.min(1, DIFICULDADE.inicio + (1 - DIFICULDADE.inicio) * (g - 1) / (DIFICULDADE.grauCheio - 1)),
-    vidaInimigo: (onda, g) => (1 + .08 * onda) * Math.pow(DIFICULDADE.vidaOnda, onda * F.pesoGrau(g)) * F.vidaGrau(g),
-    danoInimigo: (onda, g) => (1 + .06 * onda) * Math.pow(DIFICULDADE.danoOnda, onda * F.pesoGrau(g)) * F.ataqueGrau(g),
+    vidaInimigo: (onda, g) => (1 + .08 * onda) * Math.pow(DIFICULDADE.vidaOnda, onda * F.pesoGrau(g)) * F.vidaGrau(g) * Math.pow(DIFICULDADE.vidaGrau, F.grausAcima(g)),
+    danoInimigo: (onda, g) => (1 + .06 * onda) * Math.pow(DIFICULDADE.danoOnda, onda * F.pesoGrau(g)) * F.ataqueGrau(g) * Math.pow(DIFICULDADE.danoGrau, F.grausAcima(g)),
     creditoGrau: g => 1 + .8 * (g - 1) + .15 * Math.max(0, g - 29),
     descontoGrau: g => g < 30 ? 0 : Math.min(.2, (g - 29) * .01),
     creditos: (onda, g) => ECON.creditoPorOnda * onda * (1 + .02 * onda) * F.creditoGrau(g),
@@ -169,6 +174,7 @@ const DADOS = (() => {
     pesos: onda => PESOS.find(p => onda <= p[0])[1],
     velMax: n => 1 + .09 * n,
     custoPesq: (u, n) => u && u.tipo === 'conta' ? F.custo(u, n, 'pesq') : u ? u.custo * PESQ.custoItem * Math.pow(PESQ.curvaItem, n + 1) : PESQ.custoBase * Math.pow(ECON.curva, n + 1),
+    bonusPesq: n => PESQ.ganho * n + PESQ.ganhoPasso * n * (n - 1) / 2,
     libDia: u => Math.ceil(u.lib / PESQ.creditosPorDiamante),
     segNivel(nivel) {
       const v = PESQ.segVirada, base = PESQ.segBase * Math.pow(PESQ.segCurva, Math.min(nivel, v) - 1);
@@ -181,8 +187,8 @@ const DADOS = (() => {
     total(u, perm, part, pesq = 0) {
       const v = F.valor(u, perm, part);
       if (u.tipo === 'conta') return Math.min(u.cap, v + pesq);
-      if (u.tipo === 'tempo') return v / (1 + PESQ.ganho * pesq);
-      return Math.min(u.cap, v * (1 + PESQ.ganho * pesq));
+      if (u.tipo === 'tempo') return v / (1 + F.bonusPesq(pesq));
+      return Math.min(u.cap, v * (1 + F.bonusPesq(pesq)));
     },
     valor(u, perm, part) {
       const N = (perm + part) * FORCA_NIVEL;

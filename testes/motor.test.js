@@ -40,11 +40,13 @@ test('tiro sai com o crítico já sorteado e gera golpe e número ao atingir', (
   for (let i = 0; i < 900; i++) { M.passo(b, 1 / 60); for (const f of b.fx) if (f.k === 'golpe' || f.k === 'num') vistos.add(f.k + f.crit); }
   for (const v of ['golpe0', 'golpe1', 'num0', 'num1']) ok.ok(vistos.has(v), v);
 });
-test('pesquisa rende uma pequena % sobre o valor melhorado, com hub e partida', () => {
+test('pesquisa rende uma % crescente sobre o valor melhorado, com hub e partida', () => {
   const u = M.PORID.dano, p = F.valor(u, 10, 5);
-  ok.equal(F.total(u, 10, 5, 0), p); ok.equal(F.total(u, 10, 5, 20).toFixed(6), (p * 1.1).toFixed(6));
+  ok.equal(F.total(u, 10, 5, 0), p); ok.equal(F.total(u, 10, 5, 20).toFixed(6), (p * 1.195).toFixed(6));
+  ok.deepEqual([1, 10, 50, 100].map(n => (Math.round(F.bonusPesq(n) * 1000 + 1e-6) / 10).toFixed(1)), ['0.5', '7.3', '86.3', '297.5']);
+  for (let n = 1; n < 100; n++) ok.ok(F.bonusPesq(n + 1) - F.bonusPesq(n) > F.bonusPesq(n) - F.bonusPesq(n - 1));
   ok.equal(F.total(M.PORID.critC, 9999, 0, 100), .75, 'respeita o teto');
-  ok.equal(M.nova(save({ perm: { dano: 10 }, pesq: { dano: 20 } }), 1).s.dano.toFixed(6), (F.valor(u, 10, 0) * 1.1).toFixed(6));
+  ok.equal(M.nova(save({ perm: { dano: 10 }, pesq: { dano: 20 } }), 1).s.dano.toFixed(6), (F.valor(u, 10, 0) * 1.195).toFixed(6));
 });
 test('nível único: vale o mesmo no hub e na partida; preço da partida começa no nível 1', () => {
   const u = M.PORID.dano; ok.equal(F.valor(u, 12, 0), F.valor(u, 7, 5));
@@ -90,7 +92,7 @@ test('melhoria grátis: sorteada a cada onda, nunca na compra', () => {
 });
 test('dificuldade: parte do GDD e cresce mais rápido nas ondas e graus altos', () => {
   const extra = (w, g) => F.vidaInimigo(w, g) / ((1 + .08 * w) * F.vidaGrau(g));
-  ok.ok(extra(1, 1) < 1.01); ok.equal(extra(100, 1).toFixed(2), '1.49'); ok.equal(extra(100, 11).toFixed(2), '2.22'); ok.equal(extra(300, 11).toFixed(2), '10.92'); ok.equal(extra(100, 50).toFixed(2), '2.22');
+  ok.ok(extra(1, 1) < 1.01); ok.equal(extra(100, 1).toFixed(2), '1.49'); ok.equal(extra(100, 11).toFixed(2), '2.22'); ok.equal(extra(300, 11).toFixed(2), '10.92'); ok.equal((extra(100, 12) / extra(100, 11)).toFixed(2), '1.12', 'acima do grau 11, +12% por grau');
   for (let w = 1; w < 1000; w++) ok.ok(F.vidaInimigo(w + 1, 11) > F.vidaInimigo(w, 11) && F.danoInimigo(w + 1, 11) > F.danoInimigo(w, 11));
 });
 test('GDD 5.2: vida, dano e ganho de cada inimigo', () => {

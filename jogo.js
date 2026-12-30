@@ -184,7 +184,7 @@ function efeitoP(u) {                   // o que a pesquisa do item já dá e o 
   const n = nivelP(u.id), pe = S.perm[u.id] || 0, max = n >= PESQ.niveis;
   if (u.tipo === 'conta') { const t = total(u, pe, 0); return `${t} de ${u.cap} no total do jogo · ` + (t >= u.cap ? 'completo' : `cada nível dá +1`); }
   if (!F.valor(u, pe, 0)) return 'Só rende depois do 1º nível do item';
-  const p = x => nf1.format(x * PESQ.ganho * 100) + '%', fino = v => v >= 1e4 ? num(v) : u.f[0] === '%' ? nf2.format(v * 100) + '%' : 'nu'.includes(u.f) ? nf2.format(v) : val(u, v), a = fino(total(u, pe, 0, n)), b = fino(total(u, pe, 0, n + 1));
+  const p = x => nf1.format(F.bonusPesq(x) * 100) + '%', fino = v => v >= 1e4 ? num(v) : u.f[0] === '%' ? nf2.format(v * 100) + '%' : 'nu'.includes(u.f) ? nf2.format(v) : val(u, v), a = fino(total(u, pe, 0, n)), b = fino(total(u, pe, 0, n + 1));
   return `+${p(n)}` + (max ? '' : ` → +${p(n + 1)}`) + ` do valor · ${a}` + (max || a === b ? '' : ` → ${b}`);
 }
 function desenhaPesq() {
