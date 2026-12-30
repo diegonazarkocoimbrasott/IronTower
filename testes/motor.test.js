@@ -224,3 +224,20 @@ test('melhoria grátis encarece menos que uma compra', () => {
   const id = Object.keys(b.part).find(k => k !== 'cad' && M.PORID[k].ramo === 'ataque' && b.part[k] > 2), u = M.PORID[id], n = b.part[id];
   const c = M.custo(b, u); ok.ok(c > F.custo(u, 0) && c < F.custo(u, n)); b.sup = 1e12; ok.ok(M.comprar(b, u)); ok.equal(b.part[id], n + 1); ok.ok(Math.abs(M.custo(b, u) / c - D.ECON.curvaPart) < 1e-6);
 });
+
+test('pesquisas de luxo e de poucos níveis: caras e demoradas', () => {
+  const G = id => D.GERAIS.find(g => g.id === id), dia = 86400, P = M.PORID, v = G('propulsao'), c = G('crono');
+  ok.equal(F.segPesq(0, 0, v), 3 * dia); ok.ok(F.segPesq(17, 0, v) > 120 * dia); ok.equal(F.segPesq(0, 100, v), 1.5 * dia);
+  ok.equal(c.cred(0), 5000); ok.equal(F.segPesq(0, 0, c), 6 * 3600); ok.ok(c.cred(99) > 3e8 && F.segPesq(99, 0, c) > 30 * dia);
+  for (const id of ['ricA', 'ricR', 'chqF']) {
+    const u = P[id], n = id === 'ricA' ? 5 : F.pesqMax(u);
+    for (let i = 0; i < n; i++) { ok.ok(F.custoPesq(u, i) >= 20000 && F.segPesq(i, 0, u) >= 12 * 3600, id); if (i) ok.ok(F.custoPesq(u, i) > 2 * F.custoPesq(u, i - 1) && F.segPesq(i, 0, u) > 2 * F.segPesq(i - 1, 0, u)); }
+    ok.ok(F.custo(u, 0, 'perm') >= 10000);
+  }
+  ok.equal(F.custo(P.ricR, 0), 1350, 'o preço na partida não mudou');
+});
+test('onda de choque: mostra o dano em cada inimigo atingido', () => {
+  const b = M.nova(save({ lib: { chq: true } }), 1); let n = 0;
+  for (let i = 0; i < 60 * 25; i++) { b.hp = 1e15; b.recarga = 1e9; M.passo(b, 1 / 60); n += b.fx.filter(f => f.k === 'num' && f.crit === 3 && f.v > 0).length; }
+  ok.ok(n > 0);
+});

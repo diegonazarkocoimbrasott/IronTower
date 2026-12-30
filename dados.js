@@ -110,7 +110,7 @@ const DADOS = (() => {
     // Pedido do Diego (30/12/2026): no máximo 6 orbes, giro até 2x, e o toque elimina o inimigo (menos o chefe). Por isso não há mais Dano do Orbe.
     // Distância do Orbe também é pedido dele, fora do GDD. Ela vai até o alcance do ataque (ver recalc em motor.js).
     U(D,'orbR','Distância do Orbe',130,'mult',105,E(.3),400,'u',0,'orbQ'),
-    U(D,'chq','Onda de Choque',140,'soma',.5,E(.5),INF,'%',50000),
+    U(D,'chq','Dano da Onda de Choque',140,'soma',.5,E(.5),INF,'%',50000),
     U(D,'chqF','Frequência da Onda de Choque',150,'tempo',10,E(.5),0,'s',0,'chq'),
     U(D,'minC','Chance de Mina Terrestre',175,'soma',0,E(.04),.5,'%'),
     U(D,'minD','Dano da Mina Terrestre',140,'mult',2,E(1),INF,'%'),
@@ -146,10 +146,13 @@ const DADOS = (() => {
   // A pesquisa deles também tem menos níveis: cada um vale PESQ.degrau níveis normais em ganho, preço e tempo.
   const POUCOS = {
     rajD:  { passo: .2, niveis: 20, custo: 1000, curva: 1.45 },   // 1 s a 5 s
-    ricR:  { passo: 5,  niveis: 14, custo: 900,  curva: 1.5 },    // 80 a 150
-    chqF:  { passo: -.4, niveis: 20, custo: 1000, curva: 1.45 },  // 10 s a 2 s
+    ricR:  { passo: 5,  niveis: 14, custo: 900,  curva: 1.5, hub: [10000, 1.5], pesq: [20000, 2.2, 12 * 3600, 2.08] },    // 80 a 150
+    chqF:  { passo: -.4, niveis: 20, custo: 1000, curva: 1.45, hub: [12000, 1.45], pesq: [25000, 2.2, 12 * 3600, 2.08] },  // 10 s a 2 s
     muroT: { passo: -1, niveis: 15, custo: 1200, curva: 1.5 },    // 25 s a 10 s
   };
+  // Pedido do Diego (30/12/2026): estes têm poucos níveis, então custam e demoram mais.
+  // hub = [CRÉDITOS do 1º nível, × por nível] no permanente. pesq = [CRÉDITOS, ×, segundos, ×] na pesquisa. O preço na partida não muda.
+  POUCOS.ricA = { hub: [50000, 3], pesq: [100000, 3, 86400, 2.5] };
   for (const u of UPGRADES) if (POUCOS[u.id]) Object.assign(u, POUCOS[u.id]);
   // Pedido do Diego (30/12/2026): itens que não precisam de 10.000 níveis (hub + partida).
   const LIMITE = { critD: 100, esp: 100, velT: 50, orbV: 25, minD: 100, minR: 50, empF: 50, bDin: 100, dOnda: 100, mElim: 100, mOnda: 100 };
@@ -163,10 +166,12 @@ const DADOS = (() => {
 
   // Pesquisas gerais, sem item permanente. grau = grau que precisa estar aberto (GDD 6.8).
   const GERAIS = [
-    { id: 'crono', nome: 'Cronocompressão', grau: 1, efeito: n => `Tempo das pesquisas −${dec(n * .5)}%` },
+    // Pedido do Diego (30/12/2026): Cronocompressão e Velocidade do Jogo demoram muito, e a primeira também é cara.
+    // seg = tempo de cada nível, em segundos, no lugar da curva do GDD 13.1. Preços e tempos são AJUSTE.
+    { id: 'crono', nome: 'Cronocompressão', grau: 1, cred: n => 5000 * Math.pow(1.12, n), seg: n => 6 * 3600 * Math.pow(1.05, n), efeito: n => `Tempo das pesquisas −${dec(n * .5)}%` },
     // Pedido do Diego (30/12/2026): a velocidade é o item de luxo da pesquisa, pago em CRÉDITOS e DIAMANTES juntos.
     // 18 níveis de +0,5x até o 10x do GDD (lá se chama Propulsão Temporal). Preços são AJUSTE.
-    { id: 'propulsao', nome: 'Velocidade do Jogo', grau: 10, niveis: 18, cred: n => 1e6 * Math.pow(1.6, n), dia: n => 100 * (n + 1),
+    { id: 'propulsao', nome: 'Velocidade do Jogo', grau: 10, niveis: 18, cred: n => 1e6 * Math.pow(1.6, n), dia: n => 100 * (n + 1), seg: n => 3 * 86400 * Math.pow(1.25, n),
       efeito: n => `Velocidade máxima ${dec(F.velMax(n))}x` + (n < 18 ? ` → ${dec(F.velMax(n + 1))}x` : '') },
     { id: 'otimizacao', nome: 'Otimização de Recursos', grau: 30, efeito: n => `Custo dos permanentes −${dec(n * .4)}%` },
     // Minas internas (pedido do Diego, 30/12/2026): só existem pela pesquisa. A quantidade abre as outras três. AJUSTE nos valores.
@@ -225,6 +230,7 @@ const DADOS = (() => {
     // nivel = níveis já comprados neste lugar. Na partida o preço sempre começa no do nível 1, seja qual for
     // o nível do hub (pedido do Diego, 30/12/2026): é para isso que servem as compras caras do hub.
     custo(u, nivel, modo = 'part') {
+      const x = modo === 'part' ? null : u[modo === 'perm' ? 'hub' : 'pesq']; if (x) return x[0] * Math.pow(x[1], nivel);
       return u.tipo === 'conta' ? u.custo * UNID[modo].mult * Math.pow(UNID[modo].curva, nivel) : u.custo * (u.curva || ECON.curva) * Math.pow(modo === 'part' ? Math.min(u.curva || 9, ECON.curvaPart) : u.curva || ECON.curva, nivel);
     },
     // Pedido do Diego (30/12/2026): o mesmo fator para ataque e vida dos inimigos e para os créditos.
@@ -264,7 +270,7 @@ const DADOS = (() => {
     // suprimentos por inimigo: sobem com o fator do grau e com o crescimento da vida por onda (sem contar a parte linear)
     supInimigo: (onda, g) => Math.pow(F.fatorGrau(g), ECON.supGrau) * Math.pow(DIFICULDADE.vidaOnda, onda * F.pesoGrau(g) * ECON.supOnda),
     velMax: n => 1 + .5 * n,
-    custoPesq: (u, n) => u && u.tipo === 'conta' ? F.custo(u, n, 'pesq') : u ? u.custo * PESQ.custoItem * Math.pow(PESQ.curvaItem, u.passo ? (n + 1) * PESQ.degrau : u.pesqSoma ? Math.min(n + 1, 50) : n + 1)
+    custoPesq: (u, n) => u && (u.pesq || u.tipo === 'conta') ? F.custo(u, n, 'pesq') : u ? u.custo * PESQ.custoItem * Math.pow(PESQ.curvaItem, u.passo ? (n + 1) * PESQ.degrau : u.pesqSoma ? Math.min(n + 1, 50) : n + 1)
       * (u.pesqSoma ? Math.pow(1.25, Math.max(0, n - 49)) : 1) /* melhorias gratuitas: muito caras depois do nível 50 */ : PESQ.custoBase * Math.pow(ECON.curva, n + 1),
     bonusPesq: n => PESQ.ganho * n + PESQ.ganhoPasso * n * (n - 1) / 2,
     pesqMax: u => u && u.passo ? PESQ.niveis / PESQ.degrau : PESQ.niveis,
@@ -274,7 +280,7 @@ const DADOS = (() => {
       const v = PESQ.segVirada, base = PESQ.segBase * Math.pow(PESQ.segCurva, Math.min(nivel, v) - 1);
       return nivel <= v ? base : base * Math.pow(PESQ.segFinal / base, (nivel - v) / (PESQ.niveis - v));
     },
-    segPesq: (n, crono, u) => (u && u.tipo === 'conta' ? UNID.pesq.seg * Math.pow(UNID.pesq.segCurva, n) : F.segNivel(u && u.passo ? (n + 1) * PESQ.degrau : n + 1)) * (1 - .005 * crono),
+    segPesq: (n, crono, u) => (u && u.seg ? u.seg(n) : u && u.pesq ? u.pesq[2] * Math.pow(u.pesq[3], n) : u && u.tipo === 'conta' ? UNID.pesq.seg * Math.pow(UNID.pesq.segCurva, n) : F.segNivel(u && u.passo ? (n + 1) * PESQ.degrau : n + 1)) * (1 - .005 * crono),
     acelerar: seg => Math.max(1, Math.ceil(10 * Math.pow(seg / 3600, .85))),
     nivelMax: u => u.tipo === 'conta' ? u.cap - u.b : u.niveis || NIVEL_MAX,
     // o item já chegou ao teto e comprar não muda nada

@@ -159,7 +159,7 @@ const degrau = id => nivelP(id) + (conta(id) ? S.perm[id] || 0 : 0);
 const custoP = id => geral(id)?.cred ? geral(id).cred(nivelP(id)) : F.custoPesq(MOTOR.PORID[id], degrau(id));
 const diaP = id => geral(id)?.dia ? geral(id).dia(nivelP(id)) : 0;                     // só a velocidade também cobra diamantes
 // com menos de 100 níveis, a pesquisa geral percorre a mesma curva de tempo em passos maiores
-const tempoP = id => F.segPesq(geral(id)?.niveis ? Math.round((nivelP(id) + 1) * PESQ.niveis / geral(id).niveis) - 1 : degrau(id), nivelP('crono'), MOTOR.PORID[id]);
+const tempoP = id => geral(id)?.seg ? F.segPesq(nivelP(id), nivelP('crono'), geral(id)) : F.segPesq(geral(id)?.niveis ? Math.round((nivelP(id) + 1) * PESQ.niveis / geral(id).niveis) - 1 : degrau(id), nivelP('crono'), MOTOR.PORID[id]);
 const conta = id => MOTOR.PORID[id]?.tipo === 'conta';
 // nível máximo da pesquisa: 100, ou o que falta para o total do jogo nos itens contados
 const maxP = id => conta(id) ? Math.max(nivelP(id), F.nivelMax(MOTOR.PORID[id]) - (S.perm[id] || 0)) : geral(id)?.niveis || F.pesqMax(MOTOR.PORID[id]);
@@ -201,7 +201,8 @@ function valores(modo) {
   for (const b of el.querySelectorAll('[data-up]')) {
     const u = MOTOR.PORID[b.dataset.up], p = plano(modo, u), pe = S.perm[u.id] || 0, pa = modo === 'bat' ? p.n0 : 0;
     const v = val(u, total(u, pe, pa)), d = val(u, modo === 'bat' ? total(u, pe, pa + p.qtd) : total(u, pe + p.qtd, 0));
-    const t = (u.tipo === 'conta' ? `${v} de ${u.cap}` : `Nível ${nf.format(p.n0 + (modo === 'bat' ? pe : 0))} de ${nf.format(p.teto + (modo === 'bat' ? pe : 0))} · ${v}`) + (p.max || v === d ? '' : ` → ${d}`), c = p.max ? 'MÁX' : num(Math.ceil(p.tot)) + (p.qtd > 1 ? ` (+${p.qtd})` : '');
+    const dano = u.id === 'chq' ? ` do Dano (${num(total(u, pe, pa) * (modo === 'bat' ? B.s.dano : total(MOTOR.PORID.dano, S.perm.dano || 0, 0)))} por inimigo)` : '';
+    const t = (u.tipo === 'conta' ? `${v} de ${u.cap}` : `Nível ${nf.format(p.n0 + (modo === 'bat' ? pe : 0))} de ${nf.format(p.teto + (modo === 'bat' ? pe : 0))} · ${v}${dano}`) + (p.max || v === d ? '' : ` → ${d}`), c = p.max ? 'MÁX' : num(Math.ceil(p.tot)) + (p.qtd > 1 ? ` (+${p.qtd})` : '');
     if (b.children[1].textContent !== t) b.children[1].textContent = t;
     if (b.children[2].textContent !== c) b.children[2].textContent = c;
     b.classList.toggle('sem', !p.pode && !p.max); b.classList.toggle('max', p.max);
@@ -452,7 +453,7 @@ function desenha() {
       const im = ARTE[GOLPES[f.crit]], T = [44, 74, 104][f.crit] * (.55 + .6 * Math.sqrt(q)); cx.globalAlpha = Math.min(1, 2 * (1 - q));
       if (im) { cx.save(); cx.translate(f.x, f.y + (f.voa ? -14 : 0)); cx.rotate(f.crit ? 0 : f.a || 0); cx.drawImage(im, -T / 2, -T / 2, T, T); cx.restore(); }
     }
-    else if (f.k === 'num') { cx.globalAlpha = Math.min(1, 2 * (1 - q)); texto(curto(f.v) + '!'.repeat(f.crit), f.x, f.y - 40 - q * 26, [17, 26, 34][f.crit], ['#fbeedd', '#ffd23f', '#ff7a52'][f.crit]); }
+    else if (f.k === 'num') { cx.globalAlpha = Math.min(1, 2 * (1 - q)); texto(curto(f.v) + '!'.repeat(f.crit % 3), f.x, f.y - 40 - q * 26, [17, 26, 34, 20][f.crit], ['#fbeedd', '#ffd23f', '#ff7a52', '#9fe6ea'][f.crit]); }
     else if (f.k === 'txt') texto(f.v, f.x, f.y - 26 - q * 22, 14, '#fbeedd');
     else { cx.strokeStyle = f.k === 'choque' ? '#9fe6ea' : '#ff9a35'; cx.lineWidth = 7 * (1 - q) + 1; circ(f.x, f.y, Math.max(1, f.r * q)); cx.stroke(); }
     cx.globalAlpha = 1;

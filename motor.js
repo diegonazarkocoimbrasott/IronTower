@@ -97,7 +97,7 @@ const MOTOR = (() => {
   function curar(b, v) { b.hp = Math.min(b.s.hp, b.hp + v); }
   function fx(b, o) { if (b.fx.length < (o.k === 'num' || o.k === 'golpe' ? 40 : 70)) b.fx.push(Object.assign({ t: 0, d: .5 }, o)); }
 
-  function ferir(b, e, dano, crit = -1) {   // crit -1: dano que não vem do canhão, sem número
+  function ferir(b, e, dano, crit = -1) {   // crit -1: dano que não vem do canhão, sem número; 3: onda de choque
     if (e.vida <= 0) return;
     if (e.escudo > 0 && !(b.s.tem('qEsc') && Math.random() < b.s.qEsc)) {
       const a = Math.min(e.escudo, dano); e.escudo -= a; dano -= a;
@@ -151,7 +151,7 @@ const MOTOR = (() => {
   function choque(b, forca, empurra) {
     fx(b, { k: 'choque', x: 0, y: 0, d: .5, r: b.s.alc });
     for (const e of b.ini) if (Math.hypot(e.x, e.y) < b.s.alc) {
-      ferir(b, e, b.s.dano * forca);
+      ferir(b, e, b.s.dano * forca, 3);
       if (empurra) { e.x *= 1.8; e.y *= 1.8; }
     }
   }
