@@ -113,6 +113,6 @@ test('só existem Suprimentos e Créditos: nenhum item fala em dinheiro ou moeda
 
 test('supercrítico, quebras, muro e recuperação exigem um grau; o resto não', () => {
   const g = Object.fromEntries(Object.values(M.PORID).filter(u => u.grau > 1).map(u => [u.id, u.grau]));
-  ok.deepEqual(g, { recV: 3, qEsc: 4, recM: 5, muro: 7, recC: 8, muroV: 10, qArm: 12, supC: 15, supD: 20 });
+  ok.deepEqual(g, { recV: 10, recM: 12, recC: 15, qArm: 18, supC: 20, qEsc: 22, supD: 25, muro: 30, muroV: 35 });
   for (const id in g) ok.ok(M.PORID[id].lib > 0 && !M.PORID[id].pai, id);
 });

@@ -127,7 +127,7 @@ const DADOS = (() => {
     U(M,'sVid','Salto de Nível de Vida do Inimigo',280,'soma',0,E(.2)/2,.5,'%',300000),
   ];
   // Itens que só podem ser liberados depois de abrir o grau. Os valores são AJUSTE.
-  const GRAU_MIN = { recV: 3, qEsc: 4, recM: 5, muro: 7, recC: 8, muroV: 10, qArm: 12, supC: 15, supD: 20 };
+  const GRAU_MIN = { recV: 10, recM: 12, recC: 15, qArm: 18, supC: 20, qEsc: 22, supD: 25, muro: 30, muroV: 35 };
   for (const u of UPGRADES) u.grau = GRAU_MIN[u.id] || 1;
   const NIVEL_MAX = 10000;
 
