@@ -16,7 +16,7 @@ const DADOS = (() => {
     porAbate: 16, porOnda: 40,        // SUPRIMENTOS (AJUSTE)
     creditoPorOnda: 20,               // basePartida = 20 × onda (AJUSTE, ver GDD 7.1)
     curva: 1.18,                      // GDD 8.5
-    creditoAbate: 2, creditoOnda: 40, // CRÉDITOS extras de Moedas por Eliminação e por Onda, com 100% (AJUSTE)
+    creditoAbate: 2, creditoOnda: 40, // CRÉDITOS extras de Créditos por Eliminação e por Onda, com 100% (AJUSTE)
     diamantesPorGrau: 100,            // GDD 6.3
     ondaDesbloqueio: 100,             // GDD 6.3
   };
@@ -108,13 +108,14 @@ const DADOS = (() => {
     U(D,'muroT','Tempo de Reconstrução do Muro',130,'tempo',25,E(.2),0,'s',0,'muro'),
     U(D,'dAbs2','Defesa Absoluta adicional',625,'soma',0,1,500,'n'),
 
-    // Economia: pedido do Diego (29/12/2026). Dinheiro, moedas e melhorias abrem o jogo;
+    // Economia: pedido do Diego (29/12/2026). Suprimentos, créditos e melhorias abrem o jogo;
+    // na partida só existem SUPRIMENTOS e no hub só CRÉDITOS (o GDD chamava de dinheiro e moedas);
     // os saltos de nível do inimigo ficam para bem mais à frente.
     // AJUSTE: com os ganhos do GDD 8.3, estas compras quase nunca se pagavam. O último fator de g corrige isso.
-    U(M,'bDin','Bônus de Dinheiro',320,'soma',0,E(.5)*2,INF,'%'),
-    U(M,'dOnda','Dinheiro por Onda',360,'soma',0,E(1)*2.5,INF,'%'),
-    U(M,'mElim','Moedas por Bônus de Eliminação',360,'soma',0,E(1),INF,'%'),
-    U(M,'mOnda','Moedas por Onda',320,'soma',0,E(.5),INF,'%'),
+    U(M,'bDin','Bônus de Suprimentos',320,'soma',0,E(.5)*2,INF,'%'),
+    U(M,'dOnda','Suprimentos por Onda',360,'soma',0,E(1)*2.5,INF,'%'),
+    U(M,'mElim','Créditos por Eliminação',360,'soma',0,E(1),INF,'%'),
+    U(M,'mOnda','Créditos por Onda',320,'soma',0,E(.5),INF,'%'),
     U(M,'gAta','Melhoria de Ataque Gratuita',400,'soma',.05,E(.02)*5,.5,'%o'),
     U(M,'gDef','Melhoria de Defesa Gratuita',400,'soma',.05,E(.02)*5,.5,'%o'),
     U(M,'gEco','Melhoria de Economia Gratuita',400,'soma',.05,E(.02)*5,.5,'%o'),

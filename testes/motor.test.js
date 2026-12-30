@@ -105,3 +105,8 @@ test('GDD 6.2: créditos de cada grau são os do grau 1 vezes o multiplicador', 
   for (let g = 1; g <= 50; g++) { const x = feito(g); ok.equal(x.total, Math.floor((um.ondas + um.bonus) * F.creditoGrau(g))); }
   ok.deepEqual([2, 11, 25, 30, 50].map(g => F.creditoGrau(g).toFixed(2)), ['1.80', '9.00', '20.20', '24.35', '43.35']);
 });
+
+test('só existem Suprimentos e Créditos: nenhum item fala em dinheiro ou moeda', () => {
+  for (const u of Object.values(M.PORID)) ok.doesNotMatch(u.nome, /dinheiro|moeda/i);
+  for (const [id, nome] of [['bDin', /Suprimentos/], ['dOnda', /Suprimentos/], ['mElim', /Créditos/], ['mOnda', /Créditos/]]) ok.match(M.PORID[id].nome, nome);
+});

@@ -189,7 +189,7 @@ function efeitoP(u) {                   // o que a pesquisa do item já dá e o 
 }
 function desenhaPesq() {
   const prox = PESQ.slots[S.slots - PESQ.slotsGratis];
-  $('pesq-info').innerHTML = `${S.ativas.length} de ${S.slots} em andamento. Cada pesquisa faz um nível e para. Ela avança com o jogo fechado, e quanto maior o nível, mais tempo leva.` + (prox ? `<button class="sec" id="b-slot" ${S.dia < prox ? 'disabled' : ''}>Mais uma vaga: ${num(prox)} diamantes</button>` : '');
+  $('pesq-info').innerHTML = `${S.ativas.length} de ${S.slots} em andamento. Pague em Créditos: cada pesquisa faz um nível e para. Ela avança com o jogo fechado, e quanto maior o nível, mais tempo leva.` + (prox ? `<button class="sec" id="b-slot" ${S.dia < prox ? 'disabled' : ''}>Mais uma vaga: ${num(prox)} diamantes</button>` : '');
   const grupo = id => MOTOR.PORID[id]?.ramo || 'geral';
   $('cat-pesq').innerHTML = GRUPOS.map(([g, t]) => { const k = S.ativas.filter(a => grupo(a.id) === g).length; return `<button data-cat="${g}" aria-pressed="${g === cat}">${t}${k ? ` (${k})` : ''}</button>`; }).join('');
   const item = (id, nome, ef) => {
@@ -285,7 +285,7 @@ function acabar(quis) {
   const b = B; B = null; const x = MOTOR.extrato(b), c = x.total, o = b.onda, novo = o > (S.rec[b.grau] || 0);
   S.pend = null; S.cred += c; S.partidas++; if (novo) S.rec[b.grau] = o; salvar(true); som('fim');
   $('r-tit').textContent = `Onda ${nf.format(o)}`; $('r-sub').textContent = (quis ? 'Partida encerrada.' : 'A torre caiu.') + (novo ? ' Novo recorde neste grau!' : ` Seu recorde neste grau é a onda ${S.rec[b.grau]}.`);
-  $('r-dados').innerHTML = [['Créditos das ondas', num(x.ondas)], ['Bônus de moedas', num(x.bonus)], [`Multiplicador do grau ${b.grau}`, nf2.format(x.fator) + 'x'], ['Créditos ganhos', num(c)], ['Inimigos abatidos', num(b.abates)], ['Suprimentos obtidos', num(b.supTotal)], ['Créditos no total', num(S.cred)]].map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join('');
+  $('r-dados').innerHTML = [['Créditos das ondas', num(x.ondas)], ['Bônus de créditos', num(x.bonus)], [`Multiplicador do grau ${b.grau}`, nf2.format(x.fator) + 'x'], ['Créditos ganhos', num(c)], ['Inimigos abatidos', num(b.abates)], ['Suprimentos obtidos', num(b.supTotal)], ['Créditos no total', num(S.cred)]].map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join('');
   $('d-res').showModal();
 }
 let ondaVista = 0;
