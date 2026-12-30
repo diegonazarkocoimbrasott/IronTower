@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Iron Tower</title>
+<meta name="claude:search" content="Protótipo jogável de Iron Tower, um tower defense idle em português. O jogador comanda uma torre no centro de uma mina circular contra ondas infinitas de máquinas, compra melhorias durante a batalha e melhorias permanentes no hub, faz pesquisas e escolhe entre 50 graus de dificuldade. Visual ilustrado em tons de ferro e terra. Parecido com The Tower.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header id="topo">
+  <dl id="moedas">
+    <div style="--c:#38bdf8"><dt>Créditos</dt><dd id="m-cred">0</dd></div>
+    <div style="--c:#b9a5ff"><dt>Diamantes</dt><dd id="m-dia">0</dd></div>
+    <div style="--c:#4ade80"><dt>Fragmentos</dt><dd id="m-frag">0</dd></div>
+  </dl>
+  <button id="b-ajustes" class="sec">Ajustes</button>
+</header>
+
+<main id="hub">
+  <section id="paineis">
+    <div id="a-ini" class="aba">
+      <h1>Iron Tower</h1>
+      <div id="grau">
+        <button id="g-menos" class="sec" aria-label="Grau anterior">−</button>
+        <div id="portao"><img src="arte/portao.svg" alt=""><b id="g-nome">Grau 1</b></div>
+        <button id="g-mais" class="sec" aria-label="Próximo grau">+</button>
+      </div>
+      <dl id="ficha">
+        <div><dt>Créditos</dt><dd id="g-cred"></dd></div>
+        <div><dt>Inimigos</dt><dd id="g-ini"></dd></div>
+        <div><dt>Recorde</dt><dd id="g-rec"></dd></div>
+      </dl>
+      <p id="g-req"></p>
+      <button id="b-iniciar" class="pri">Iniciar partida</button>
+      <div id="resumo">
+        <button data-aba="pesq"><strong>Pesquisa</strong><small id="s-pesq"></small></button>
+        <button data-aba="loja"><strong>Prêmio diário</strong><small id="s-login"></small></button>
+      </div>
+      <footer>Protótipo v5.1. <span id="salvo"></span></footer>
+    </div>
+    <div id="a-perm" class="aba">
+      <div class="barra"><div class="seg" id="ramo-hub"></div><div class="seg" id="qtd-hub"></div></div>
+      <p class="dica">Melhorias permanentes, pagas em Créditos.</p>
+      <div class="lista" id="l-perm"></div>
+    </div>
+    <div id="a-pesq" class="aba"><p class="dica" id="pesq-info"></p><div class="seg cats" role="group" aria-label="Tipo de pesquisa" id="cat-pesq"></div><div class="lista" id="l-pesq"></div></div>
+    <div id="a-desb" class="aba"><p class="dica" id="desb-info"></p><div class="lista" id="l-desb"></div></div>
+    <div id="a-loja" class="aba"><div class="lista" id="l-loja"></div></div>
+  </section>
+  <nav id="abas" role="tablist">
+    <button role="tab" data-aba="ini"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.500 12 4l9 7.500M6 10v10h12V10M10 20v-6h4v6"/></svg><span>Início</span></button>
+    <button role="tab" data-aba="perm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V6M6 12l6-6 6 6M5 20h14"/></svg><span>Permanentes</span></button>
+    <button role="tab" data-aba="pesq"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L4.500 18.500Q4 21 6.500 21h11q2.500 0 2-2.500L14 9V3M7.500 15h9"/></svg><span>Pesquisa</span></button>
+    <button role="tab" data-aba="desb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.500-2M12 15v2.500"/></svg><span>Liberar</span></button>
+    <button role="tab" data-aba="loja"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 13H5zM8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Loja</span></button>
+  </nav>
+</main>
+
+<main id="batalha" hidden>
+  <section id="campo">
+    <canvas id="tela"></canvas>
+    <div id="hud">
+      <div id="h-linha"><b id="h-onda">Onda 1</b><span id="h-grau"></span><div id="h-ganho"><span id="h-sup"></span><span id="h-cred" title="Créditos obtidos nesta partida"></span></div></div>
+      <div id="h-vida"><i></i><span></span></div>
+      <div id="h-tempo"><i></i></div>
+    </div>
+    <details id="prox"><summary>Próxima onda</summary><div></div></details>
+    <div id="ctrl">
+      <button id="b-pausa" class="sec">Pausar</button>
+      <button id="v-menos" class="sec" aria-label="Mais devagar">−</button><b id="v-val">1x</b><button id="v-mais" class="sec" aria-label="Mais rápido">+</button>
+      <button id="b-fim" class="sec">Encerrar</button>
+    </div>
+  </section>
+  <section id="loja">
+    <div class="barra"><div class="seg" id="ramo-bat"></div><div class="seg" id="qtd-bat"></div></div>
+    <label id="orbe" hidden>Distância dos orbes <input type="range" id="orb-pos" min="0" max="100" value="100"><b id="orb-val"></b></label>
+    <p class="dica">Melhorias só desta partida, pagas em Suprimentos.</p>
+    <div class="lista" id="l-bat"></div>
+  </section>
+</main>
+
+<dialog id="d-res"><h2 id="r-tit"></h2><p id="r-sub"></p><dl id="r-dados"></dl><button id="r-dobro" class="sec"></button><button id="r-denovo" class="pri">Jogar de novo</button><button id="r-hub" class="sec">Voltar ao hub</button></dialog>
+<dialog id="d-anun"><h2>Espaço do anúncio</h2><p>Demonstração. No app final, o vídeo de até 30 segundos da rede de anúncios aparece aqui.</p><b id="an-tempo"></b><button id="an-ok" class="pri">Receber prêmio</button><button id="an-nao" class="sec">Fechar sem prêmio</button></dialog>
+<dialog id="d-aj"><h2>Ajustes</h2>
+  <label><input type="checkbox" id="c-som"> Sons</label>
+  <label><input type="checkbox" id="c-teste"> Modo de teste</label>
+  <div id="teste"><p>Serve para avaliar o jogo sem esperar. No botão + da partida, a velocidade vai até 100x.</p>
+    <button class="sec" id="t-cred">+100.000 créditos</button><button class="sec" id="t-dia">+1.000 diamantes</button><button class="sec" id="t-pesq">Adiantar as pesquisas em andamento</button><button class="sec" id="t-grau">Liberar próximo grau</button></div>
+  <p>Cartas, Módulos, Relíquias e Personalização ainda não estão neste protótipo.</p>
+  <details id="levar"><summary>Levar o progresso para outro aparelho</summary>
+    <p>Aqui, toque em Gerar código e copie. No outro aparelho, cole o código no campo e toque em Usar este código.</p>
+    <textarea id="lv-cod" rows="3" aria-label="Código do progresso" spellcheck="false" autocapitalize="off"></textarea>
+    <button class="sec" id="lv-gerar">Gerar código e copiar</button><button class="sec" id="lv-usar">Usar este código</button></details>
+  <button class="sec" id="b-zerar">Apagar meu progresso</button>
+  <button class="pri" id="aj-ok">Fechar</button>
+</dialog>
+<div id="avisos" role="status"></div>
+<script src="dados.js"></script>
+<script src="motor.js"></script>
+<script src="jogo.js"></script>
+</body>
+</html>
