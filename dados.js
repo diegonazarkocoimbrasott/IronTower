@@ -145,7 +145,10 @@ const DADOS = (() => {
   // Pesquisas gerais, sem item permanente. grau = grau que precisa estar aberto (GDD 6.8).
   const GERAIS = [
     { id: 'crono', nome: 'Cronocompressão', grau: 1, efeito: n => `Tempo das pesquisas −${dec(n * .5)}%` },
-    { id: 'propulsao', nome: 'Propulsão Temporal', grau: 10, efeito: n => `Velocidade máxima ${dec(1 + .09 * n)}x` },
+    // Pedido do Diego (30/12/2026): a velocidade é o item de luxo da pesquisa, pago em CRÉDITOS e DIAMANTES juntos.
+    // 18 níveis de +0,5x até o 10x do GDD (lá se chama Propulsão Temporal). Preços são AJUSTE.
+    { id: 'propulsao', nome: 'Velocidade do Jogo', grau: 10, niveis: 18, cred: n => 1e6 * Math.pow(1.6, n), dia: n => 100 * (n + 1),
+      efeito: n => `Velocidade máxima ${dec(F.velMax(n))}x` + (n < 18 ? ` → ${dec(F.velMax(n + 1))}x` : '') },
     { id: 'otimizacao', nome: 'Otimização de Recursos', grau: 30, efeito: n => `Custo dos permanentes −${dec(n * .4)}%` },
   ];
   const dec = x => x.toFixed(1).replace('.', ',');
@@ -190,7 +193,7 @@ const DADOS = (() => {
     creditos: (onda, g) => ECON.creditoPorOnda * onda * (1 + .02 * onda) * F.creditoGrau(g),
     qtd: onda => 10 + Math.floor(onda / 100),
     pesos: onda => PESOS.find(p => onda <= p[0])[1],
-    velMax: n => 1 + .09 * n,
+    velMax: n => 1 + .5 * n,
     custoPesq: (u, n) => u && u.tipo === 'conta' ? F.custo(u, n, 'pesq') : u ? u.custo * PESQ.custoItem * Math.pow(PESQ.curvaItem, u.passo ? (n + 1) * PESQ.degrau : n + 1) : PESQ.custoBase * Math.pow(ECON.curva, n + 1),
     bonusPesq: n => PESQ.ganho * n + PESQ.ganhoPasso * n * (n - 1) / 2,
     pesqMax: u => u && u.passo ? PESQ.niveis / PESQ.degrau : PESQ.niveis,

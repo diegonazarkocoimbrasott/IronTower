@@ -131,3 +131,11 @@ test('nenhum nível é descartável: cada um muda o valor que aparece na tela', 
     ok.ok(Math.abs(F.bonusItem(u, 10) - F.bonusPesq(100)) < 1e-9);
   }
 });
+
+test('velocidade do jogo: a pesquisa mais cara, em créditos e diamantes, até 10x', () => {
+  const v = D.GERAIS.find(g => g.id === 'propulsao'), soma = f => Array.from({ length: 200 }, (_, n) => n).reduce((a, n) => a + f(n), 0);
+  ok.equal(F.velMax(0), 1); ok.equal(F.velMax(v.niveis), 10);
+  let tot = 0; for (let n = 0; n < v.niveis; n++) { tot += v.cred(n); ok.ok(v.dia(n) > 0); }
+  for (const u of Object.values(M.PORID)) { const m = u.tipo === 'conta' ? F.nivelMax(u) : F.pesqMax(u); ok.ok(soma(n => n < m ? F.custoPesq(u, n) : 0) < tot, u.nome); }
+  ok.ok(soma(n => n < 100 ? F.custoPesq(null, n) : 0) < tot, 'pesquisas gerais');
+});
