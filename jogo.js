@@ -55,9 +55,9 @@ function migrar(s) {
     for (let k = 0; k < (s.perm.orbD || 0); k++) s.cred += 140 * Math.pow(1.18, k + 1);
     if (a >= 0) s.ativas.splice(a, 1); delete s.pesq.orbD; delete s.perm.orbD;
     const q = s.ativas.findIndex(x => x.id === 'orbQ'), soma = () => (s.perm.orbQ || 0) + (s.pesq.orbQ || 0);
-    if (q >= 0 && soma() >= F.nivelMax(Q)) { s.cred += F.custoPesq(Q, s.pesq.orbQ || 0); s.ativas.splice(q, 1); }
-    while (soma() > F.nivelMax(Q)) { if (s.pesq.orbQ) s.cred += F.custoPesq(Q, --s.pesq.orbQ); else s.cred += F.custo(Q, --s.perm.orbQ, 'perm'); }
-    while ((s.perm.orbV || 0) > V.niveis) s.cred += F.custo(V, --s.perm.orbV, 'perm');
+    if (q >= 0 && soma() >= F.nivelMax(Q)) { s.cred += 13500 * 2 ** (s.pesq.orbQ || 0); s.ativas.splice(q, 1); }
+    while (soma() > F.nivelMax(Q)) { if (s.pesq.orbQ) s.cred += 13500 * 2 ** --s.pesq.orbQ; else s.cred += 22500 * 2 ** --s.perm.orbQ; }
+    while ((s.perm.orbV || 0) > V.niveis) s.cred += 120 * 1.18 ** s.perm.orbV--;
   }
   s.v = 7; return s;
 }
@@ -137,7 +137,7 @@ function nivelTeto(u, modo) {
 function plano(modo, u) {              // quanto a compra leva e quanto custa
   const n0 = (modo === 'perm' ? S.perm : B.part)[u.id] || 0, caixa = modo === 'perm' ? S.cred : B.sup;
   const outro = u.tipo !== 'conta' ? 0 : nivelP(u.id) + (modo === 'bat' ? S.perm[u.id] || 0 : S.ativas.some(a => a.id === u.id) ? 1 : 0);   // unidades já usadas do total
-  const teto = u.tipo === 'conta' ? F.nivelMax(u) - outro : nivelTeto(u, modo), k = modo === 'perm' ? desconto() : 1, quer = qtd[modo];
+  const teto = u.tipo === 'conta' ? F.nivelMax(u, S.grauMax) - outro : nivelTeto(u, modo), k = modo === 'perm' ? desconto() : 1, quer = qtd[modo];
   let n = n0, tot = 0;
   while (n < teto && n - n0 < (quer || 500)) { const c = (modo === 'perm' ? F.custo(u, n + (u.tipo === 'conta' ? outro : 0), 'perm') : F.custo(u, MOTOR.degrau(B, u) + n - n0)) * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
   return { n0, qtd: n - n0, tot, teto: Math.max(teto, n0), max: n0 >= teto, pode: n > n0 && tot <= caixa };
@@ -162,7 +162,9 @@ const diaP = id => geral(id)?.dia ? geral(id).dia(nivelP(id)) : 0;              
 const tempoP = id => geral(id)?.seg ? F.segPesq(nivelP(id), nivelP('crono'), geral(id)) : F.segPesq(geral(id)?.niveis ? Math.round((nivelP(id) + 1) * PESQ.niveis / geral(id).niveis) - 1 : degrau(id), nivelP('crono'), MOTOR.PORID[id]);
 const conta = id => MOTOR.PORID[id]?.tipo === 'conta';
 // nível máximo da pesquisa: 100, ou o que falta para o total do jogo nos itens contados
-const maxP = id => conta(id) ? Math.max(nivelP(id), F.nivelMax(MOTOR.PORID[id]) - (S.perm[id] || 0)) : geral(id)?.niveis || F.pesqMax(MOTOR.PORID[id]);
+// falta só a última unidade, que abre em um grau mais alto
+const espera = (u, tem) => u.grauFim > S.grauMax && tem === u.cap - 1;
+const maxP = id => conta(id) ? Math.max(nivelP(id), F.nivelMax(MOTOR.PORID[id], S.grauMax) - (S.perm[id] || 0)) : geral(id)?.niveis || F.pesqMax(MOTOR.PORID[id]);
 // item que já está no valor máximo do jogo: pesquisar mais não mudaria nada
 const cheioP = id => { const u = MOTOR.PORID[id]; return !!u && !conta(id) && u.tipo !== 'tempo' && total(u, S.perm[id] || 0, 0) >= (id === 'orbR' ? alcance() : u.pesqSoma ? 1 : u.cap) - 1e-9; };
 function pesquisar(id) {                // um nível por vez: o próximo só começa quando o jogador pedir
@@ -202,7 +204,7 @@ function valores(modo) {
     const u = MOTOR.PORID[b.dataset.up], p = plano(modo, u), pe = S.perm[u.id] || 0, pa = modo === 'bat' ? p.n0 : 0;
     const v = val(u, total(u, pe, pa)), d = val(u, modo === 'bat' ? total(u, pe, pa + p.qtd) : total(u, pe + p.qtd, 0));
     const dano = u.id === 'chq' ? ` do Dano (${num(total(u, pe, pa) * (modo === 'bat' ? B.s.dano : total(MOTOR.PORID.dano, S.perm.dano || 0, 0)))} por inimigo)` : '';
-    const t = (u.tipo === 'conta' ? `${v} de ${u.cap}` : `Nível ${nf.format(p.n0 + (modo === 'bat' ? pe : 0))} de ${nf.format(p.teto + (modo === 'bat' ? pe : 0))} · ${v}${dano}`) + (p.max || v === d ? '' : ` → ${d}`), c = p.max ? 'MÁX' : num(Math.ceil(p.tot)) + (p.qtd > 1 ? ` (+${p.qtd})` : '');
+    const t = (u.tipo === 'conta' ? `${v} de ${u.cap}` : `Nível ${nf.format(p.n0 + (modo === 'bat' ? pe : 0))} de ${nf.format(p.teto + (modo === 'bat' ? pe : 0))} · ${v}${dano}`) + (p.max || v === d ? '' : ` → ${d}`), c = p.max ? espera(u, total(u, pe, pa)) ? `Grau ${u.grauFim}` : 'MÁX' : num(Math.ceil(p.tot)) + (p.qtd > 1 ? ` (+${p.qtd})` : '');
     if (b.children[1].textContent !== t) b.children[1].textContent = t;
     if (b.children[2].textContent !== c) b.children[2].textContent = c;
     b.classList.toggle('sem', !p.pode && !p.max); b.classList.toggle('max', p.max);
@@ -228,7 +230,7 @@ function desenhaDesb() {
 }
 function efeitoP(u) {                   // o que a pesquisa do item já dá e o que o próximo nível dá
   const n = nivelP(u.id), pe = S.perm[u.id] || 0, max = n >= maxP(u.id);
-  if (u.tipo === 'conta') { const t = total(u, pe, 0); return `${t} de ${u.cap} no total do jogo · ` + (t >= u.cap ? 'completo' : `cada nível dá +1`); }
+  if (u.tipo === 'conta') { const t = total(u, pe, 0); return `${t} de ${u.cap} no total do jogo · ` + (t >= u.cap ? 'completo' : espera(u, t) ? `o último abre no grau ${u.grauFim}` : `cada nível dá +1`); }
   if (cheioP(u.id)) return `Já está no valor máximo: ${val(u, total(u, pe, 0))}`;
   if (u.pesqSoma) return `Chance ${val(u, total(u, pe, 0, n))}` + (max ? '' : ` → ${val(u, total(u, pe, 0, n + 1))}`) + (n < 50 ? ' · muito cara a partir do 50' : '');
   if (!F.valor(u, pe, 0)) return 'Só rende depois do 1º nível do item';
@@ -243,7 +245,7 @@ function desenhaPesq() {
   const item = (id, nome, ef) => {
     const n = nivelP(id);
     if (S.ativas.some(x => x.id === id)) return `<button class="up" data-acel="${id}"><strong>${nome} · nível ${n} de ${maxP(id)}</strong><small>${ef}</small><em></em><u><i></i></u></button>`;
-    if (n >= maxP(id) || cheioP(id)) return `<div class="up max"><strong>${nome} · nível ${n} de ${maxP(id)}</strong><small>${ef}</small><em>MÁX</em></div>`;
+    if (n >= maxP(id) || cheioP(id)) return `<div class="up max"><strong>${nome} · nível ${n} de ${maxP(id)}</strong><small>${ef}</small><em>${conta(id) && espera(MOTOR.PORID[id], total(MOTOR.PORID[id], S.perm[id] || 0, 0)) ? `Grau ${MOTOR.PORID[id].grauFim}` : 'MÁX'}</em></div>`;
     return `<button class="up ${S.cred < custoP(id) || S.dia < diaP(id) || S.ativas.length >= S.slots ? 'sem' : ''}" data-pesq="${id}"><strong>${nome} · nível ${n} de ${maxP(id)}</strong><small>${ef}</small><em>${diaP(id) ? `${creds(custoP(id))}<b>${num(diaP(id))} diamantes</b>` : num(Math.ceil(custoP(id)))}<span>${dur(tempoP(id))}</span></em></button>`;
   };
   const linhaG = p => S.grauMax < p.grau || p.pede && !nivelP(p.pede) ? `<div class="up trava"><strong>${CAD}${p.nome}</strong><small>${S.grauMax < p.grau ? `Abre no grau ${p.grau}` : `Abre com o 1º nível de ${nomeDe(p.pede)}`}. ${p.efeito(0)}</small></div>` : item(p.id, p.nome, p.efeito(nivelP(p.id)));

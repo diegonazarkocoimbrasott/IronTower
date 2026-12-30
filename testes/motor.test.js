@@ -72,8 +72,8 @@ test('liberação depende só do pagamento, e abre os itens ligados', () => {
 test('itens contados: total do jogo é o limite e cada unidade custa caro', () => {
   const u = M.PORID.orbQ;
   ok.equal(F.total(u, 2, 1, 1), 5); ok.equal(F.total(u, 7, 7, 7), 6);
-  ok.deepEqual([0, 1, 6].map(n => F.custo(u, n, 'perm')), [22500, 45000, 1440000]);
-  ok.deepEqual([0, 1].map(n => F.custoPesq(u, n)), [13500, 27000]); ok.equal(F.segPesq(0, 0, u), 7200);
+  ok.deepEqual([0, 1, 4].map(n => F.custo(u, n, 'perm')), [1e6, 5e6, 6.25e8]); ok.deepEqual([0, 1, 4].map(n => F.custo(u, n)), [1e5, 1e6, 1e9]);
+  ok.deepEqual([0, 1].map(n => F.custoPesq(u, n)), [1e6, 5e6]); ok.equal(F.segPesq(0, 0, u), 3 * 86400); ok.equal(F.custo(M.PORID.rev, 1, 'perm'), 200000);
   const b = M.nova(save({ lib: { orbQ: true }, perm: { orbQ: 2 }, pesq: { orbQ: 2 } }), 1); b.sup = 1e9;
   ok.ok(M.comprar(b, u)); ok.equal(b.s.orbQ, 6); ok.equal(M.comprar(b, u), false);
 });
@@ -229,8 +229,8 @@ test('pesquisas de luxo e de poucos níveis: caras e demoradas', () => {
   const G = id => D.GERAIS.find(g => g.id === id), dia = 86400, P = M.PORID, v = G('propulsao'), c = G('crono');
   ok.equal(F.segPesq(0, 0, v), 3 * dia); ok.ok(F.segPesq(17, 0, v) > 120 * dia); ok.equal(F.segPesq(0, 100, v), 1.5 * dia);
   ok.equal(c.cred(0), 5000); ok.equal(F.segPesq(0, 0, c), 6 * 3600); ok.ok(c.cred(99) > 3e8 && F.segPesq(99, 0, c) > 30 * dia);
-  for (const id of ['ricA', 'ricR', 'chqF']) {
-    const u = P[id], n = id === 'ricA' ? 5 : F.pesqMax(u);
+  for (const id of ['ricA', 'multiA', 'ricR', 'chqF', 'rajD', 'muroT']) {
+    const u = P[id], n = u.tipo === 'conta' ? F.nivelMax(u) : F.pesqMax(u);
     for (let i = 0; i < n; i++) { ok.ok(F.custoPesq(u, i) >= 20000 && F.segPesq(i, 0, u) >= 12 * 3600, id); if (i) ok.ok(F.custoPesq(u, i) > 2 * F.custoPesq(u, i - 1) && F.segPesq(i, 0, u) > 2 * F.segPesq(i - 1, 0, u)); }
     ok.ok(F.custo(u, 0, 'perm') >= 10000);
   }
@@ -240,4 +240,9 @@ test('onda de choque: mostra o dano em cada inimigo atingido', () => {
   const b = M.nova(save({ lib: { chq: true } }), 1); let n = 0;
   for (let i = 0; i < 60 * 25; i++) { b.hp = 1e15; b.recarga = 1e9; M.passo(b, 1 / 60); n += b.fx.filter(f => f.k === 'num' && f.crit === 3 && f.v > 0).length; }
   ok.ok(n > 0);
+});
+test('orbes: o último só abre no grau 20, no hub, na pesquisa e na partida', () => {
+  const u = M.PORID.orbQ, compra = grauMax => { const b = M.nova(save({ grauMax, lib: { orbQ: true }, perm: { orbQ: 4 } }), 1); b.sup = 1e12; M.comprar(b, u); return b.s.orbQ; };
+  ok.equal(compra(19), 5); ok.equal(compra(20), 6); ok.equal(F.nivelMax(u, 19), 4); ok.equal(F.nivelMax(u, 20), 5); ok.equal(F.nivelMax(M.PORID.multiA, 1), 6);
+  ok.equal(M.nova(save({ grauMax: 5, lib: { orbQ: true }, perm: { orbQ: 3 }, pesq: { orbQ: 2 } }), 1).s.orbQ, 6, 'quem já tem continua com os 6');
 });

@@ -36,7 +36,7 @@ const MOTOR = (() => {
   const noTeto = (b, u) => u.id === 'orbR' ? b.s.orbR >= b.s.alc - 1e-9 : F.cheio(u, b.save.perm[u.id] || 0, b.part[u.id] || 0, (b.save.pesq || {})[u.id] || 0);
   function comprar(b, u) {
     const n = b.part[u.id] || 0, c = custo(b, u);
-    if (!liberado(b.save, u) || n + doHub(b.save, u) >= F.nivelMax(u) || b.sup < c || noTeto(b, u)) return false;
+    if (!liberado(b.save, u) || n + doHub(b.save, u) >= F.nivelMax(u, b.save.grauMax) || b.sup < c || noTeto(b, u)) return false;
     b.sup -= c; b.part[u.id] = n + 1; b.pagos[u.id] = (b.pagos[u.id] || 0) + 1; recalc(b);
     return true;
   }

@@ -145,14 +145,18 @@ const DADOS = (() => {
   // soma um passo que se nota (passo, na unidade do item). niveis = hub + partida. AJUSTE nos valores.
   // A pesquisa deles também tem menos níveis: cada um vale PESQ.degrau níveis normais em ganho, preço e tempo.
   const POUCOS = {
-    rajD:  { passo: .2, niveis: 20, custo: 1000, curva: 1.45 },   // 1 s a 5 s
+    rajD:  { passo: .2, niveis: 20, custo: 1000, curva: 1.45, hub: [12000, 1.45], pesq: [25000, 2.2, 12 * 3600, 2.08] },   // 1 s a 5 s
     ricR:  { passo: 5,  niveis: 14, custo: 900,  curva: 1.5, hub: [10000, 1.5], pesq: [20000, 2.2, 12 * 3600, 2.08] },    // 80 a 150
     chqF:  { passo: -.4, niveis: 20, custo: 1000, curva: 1.45, hub: [12000, 1.45], pesq: [25000, 2.2, 12 * 3600, 2.08] },  // 10 s a 2 s
-    muroT: { passo: -1, niveis: 15, custo: 1200, curva: 1.5 },    // 25 s a 10 s
+    muroT: { passo: -1, niveis: 15, custo: 1200, curva: 1.5, hub: [14000, 1.5], pesq: [30000, 2.2, 12 * 3600, 2.08] },    // 25 s a 10 s
   };
   // Pedido do Diego (30/12/2026): estes têm poucos níveis, então custam e demoram mais.
   // hub = [CRÉDITOS do 1º nível, × por nível] no permanente. pesq = [CRÉDITOS, ×, segundos, ×] na pesquisa. O preço na partida não muda.
-  POUCOS.ricA = { hub: [50000, 3], pesq: [100000, 3, 86400, 2.5] };
+  POUCOS.ricA = POUCOS.multiA = { hub: [50000, 3], pesq: [100000, 3, 86400, 2.5] };
+  // Pedido do Diego (30/12/2026): como o orbe elimina na hora, cada um custa um absurdo e só dá para completar os 6 no grau 20.
+  // grauFim = grau que abre a última unidade. part = [SUPRIMENTOS do 1º, × por unidade] na partida.
+  POUCOS.orbQ = { grauFim: 20, hub: [1e6, 5], pesq: [1e6, 5, 3 * 86400, 2.5], part: [1e5, 10] };
+  POUCOS.orbV = { hub: [20000, 1.35], pesq: [10000, 1.1, 2 * 3600, 1.05] };
   for (const u of UPGRADES) if (POUCOS[u.id]) Object.assign(u, POUCOS[u.id]);
   // Pedido do Diego (30/12/2026): itens que não precisam de 10.000 níveis (hub + partida).
   const LIMITE = { critD: 100, esp: 100, velT: 50, orbV: 25, minD: 100, minR: 50, empF: 50, bDin: 100, dOnda: 100, mElim: 100, mOnda: 100 };
@@ -230,7 +234,7 @@ const DADOS = (() => {
     // nivel = níveis já comprados neste lugar. Na partida o preço sempre começa no do nível 1, seja qual for
     // o nível do hub (pedido do Diego, 30/12/2026): é para isso que servem as compras caras do hub.
     custo(u, nivel, modo = 'part') {
-      const x = modo === 'part' ? null : u[modo === 'perm' ? 'hub' : 'pesq']; if (x) return x[0] * Math.pow(x[1], nivel);
+      const x = u[modo === 'perm' ? 'hub' : modo]; if (x) return x[0] * Math.pow(x[1], nivel);
       return u.tipo === 'conta' ? u.custo * UNID[modo].mult * Math.pow(UNID[modo].curva, nivel) : u.custo * (u.curva || ECON.curva) * Math.pow(modo === 'part' ? Math.min(u.curva || 9, ECON.curvaPart) : u.curva || ECON.curva, nivel);
     },
     // Pedido do Diego (30/12/2026): o mesmo fator para ataque e vida dos inimigos e para os créditos.
@@ -282,7 +286,8 @@ const DADOS = (() => {
     },
     segPesq: (n, crono, u) => (u && u.seg ? u.seg(n) : u && u.pesq ? u.pesq[2] * Math.pow(u.pesq[3], n) : u && u.tipo === 'conta' ? UNID.pesq.seg * Math.pow(UNID.pesq.segCurva, n) : F.segNivel(u && u.passo ? (n + 1) * PESQ.degrau : n + 1)) * (1 - .005 * crono),
     acelerar: seg => Math.max(1, Math.ceil(10 * Math.pow(seg / 3600, .85))),
-    nivelMax: u => u.tipo === 'conta' ? u.cap - u.b : u.niveis || NIVEL_MAX,
+    // grau = maior grau aberto pelo jogador: antes de grauFim, a última unidade fica fechada
+    nivelMax: (u, grau = 99) => u.tipo === 'conta' ? u.cap - u.b - (grau < u.grauFim ? 1 : 0) : u.niveis || NIVEL_MAX,
     // o item já chegou ao teto e comprar não muda nada
     cheio: (u, perm, part, pesq = 0) => u.tipo !== 'conta' && u.tipo !== 'tempo' && (u.pesqSoma ? F.valor(u, perm, part) : F.total(u, perm, part, pesq)) >= u.cap - 1e-9,
     // valor final do item: a pesquisa rende uma % sobre o valor já melhorado (hub + partida)
