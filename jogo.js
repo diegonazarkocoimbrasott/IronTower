@@ -1,5 +1,5 @@
 {
-const { INIMIGOS, UPGRADES, GERAIS, PESQ, ECON, TORRE, F } = DADOS;
+const { INIMIGOS, UPGRADES, GERAIS, PESQ, ECON, TORRE, LOJA, F } = DADOS;
 const $ = id => document.getElementById(id);
 const CHAVE = 'irontower.v1';
 const RAMOS = [['ataque', 'Ataque'], ['defesa', 'Defesa'], ['economia', 'Economia']];
@@ -7,7 +7,8 @@ const GRUPOS = [...RAMOS, ['geral', 'Geral']];
 
 /* ---------- save ---------- */
 const novoSave = () => ({ v: 6, t: 0, cred: 0, dia: 0, frag: 0, perm: {}, lib: {}, pesq: {}, ativas: [], slots: PESQ.slotsGratis,
-  grau: 1, grauMax: 1, rec: {}, partidas: 0, vel: 1, som: true, teste: false, pend: null });
+  grau: 1, grauMax: 1, rec: {}, partidas: 0, vel: 1, som: true, teste: false, pend: null,
+  login: { dia: 0, data: '' }, anun: { data: '', n: 0 }, marcos: {}, passe: false });
 let S = novoSave();
 try { const g = localStorage.getItem(CHAVE); if (g) S = Object.assign(S, { v: 1 }, JSON.parse(g)); } catch (e) {}
 // Converte progresso de versões antigas. v2: a economia inicial ficou aberta e os saltos de nível foram para depois.
@@ -76,7 +77,7 @@ async function ligarNuvem() {
       const s = await doc.get();
       if (s.metadata?.fromCache) { await new Promise(r => setTimeout(r, 3000)); continue; }   // só confia na resposta do servidor
       const d = s.exists ? s.data() : null;
-      if (d && d.t > tBoot) { const n = JSON.parse(d.save); for (const k in S) delete S[k]; Object.assign(S, novoSave(), { v: 1 }, n); migrar(S); resgatar(); tudo(); }
+      if (d && d.t > tBoot) { const n = JSON.parse(d.save); for (const k in S) delete S[k]; Object.assign(S, novoSave(), { v: 1 }, n); migrar(S); resgatar(); marcosAntigos(); tudo(); }
       docNuvem = doc; $('salvo').textContent = 'Progresso salvo na sua conta.'; salvar(true); return;
     }
   } catch (e) {}
@@ -253,8 +254,9 @@ function seg(id, ops, atual, fn) {
 }
 function desenhaAba() {
   for (const b of $('abas').children) b.setAttribute('aria-selected', b.dataset.aba === aba);
-  for (const k of ['perm', 'pesq', 'desb']) $('a-' + k).hidden = k !== aba;
-  ({ perm: () => linhas('perm'), pesq: desenhaPesq, desb: desenhaDesb })[aba]();
+  $('abas').lastElementChild.classList.toggle('novo', diaLogin() > 0);
+  for (const k of ['perm', 'pesq', 'desb', 'loja']) $('a-' + k).hidden = k !== aba;
+  ({ perm: () => linhas('perm'), pesq: desenhaPesq, desb: desenhaDesb, loja: desenhaLoja })[aba]();
 }
 function tudo() { moedas(); desenhaGrau(); desenhaAba(); }
 for (const m of ['perm', 'bat']) {
@@ -263,7 +265,8 @@ for (const m of ['perm', 'bat']) {
   seg('qtd-' + s, [[1, '1x'], [10, '10x'], [0, 'Máx']], () => qtd[m], v => { qtd[m] = +v; valores(m); });
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-aba],[data-cat],[data-up],[data-lib],[data-pesq],[data-acel],#b-slot'); if (!b) return; const d = b.dataset;
+  const b = e.target.closest('[data-aba],[data-cat],[data-up],[data-lib],[data-pesq],[data-acel],[data-loja],#b-slot'); if (!b) return; const d = b.dataset;
+  if (d.loja) return naLoja(d.loja);
   if (d.aba) { aba = d.aba; desenhaAba(); }
   else if (d.cat) { cat = d.cat; desenhaPesq(); $('cat-pesq').querySelector('[aria-pressed=true]').focus(); }
   else if (d.up) { const m = B ? 'bat' : 'perm'; if (compra(m, MOTOR.PORID[d.up])) { b.classList.remove('pulo'); void b.offsetWidth; b.classList.add('pulo'); valores(m); moedas(); } }
@@ -275,8 +278,8 @@ document.addEventListener('click', e => {
     if (S.dia < c) aviso('Diamantes insuficientes'); else { S.dia -= c; a.fim = Date.now(); tickPesquisa(); moedas(); desenhaPesq(); }
   } else if (b.id === 'b-slot') { const c = PESQ.slots[S.slots - PESQ.slotsGratis]; if (S.dia >= c) { S.dia -= c; S.slots++; salvar(true); moedas(); desenhaPesq(); } }
 });
-$('g-menos').onclick = () => { S.grau--; salvar(); desenhaGrau(); };
-$('g-mais').onclick = () => { S.grau++; salvar(); desenhaGrau(); };
+$('g-menos').onclick = () => { S.grau--; salvar(); desenhaGrau(); if (aba === 'loja') desenhaLoja(); };
+$('g-mais').onclick = () => { S.grau++; salvar(); desenhaGrau(); if (aba === 'loja') desenhaLoja(); };
 $('palco-hub').innerHTML = [['arena', 50, 47, 1300], ['torre', 50, 34, 150], ['comum', 17, 22, 58], ['tanque', 84, 17, 74], ['voador', 30, 9, 60], ['eliteTerra', 13, 52, 78], ['regenerador', 88, 50, 62], ['voadorPesado', 70, 7, 70]].map(([n, x, y, w]) => `<img src="arte/${n}.svg" alt="" style="left:${x}%;top:${y}%;width:${w}px">`).join('');
 
 /* ---------- arte: cada figura é um arquivo em arte/. Troque o arquivo para trocar o desenho ---------- */
@@ -310,11 +313,64 @@ $('r-hub').onclick = () => { $('d-res').close(); hub(); };
 $('d-res').addEventListener('cancel', e => { e.preventDefault(); $('d-res').close(); hub(); });
 function hub() { B = null; $('batalha').hidden = true; $('hub').hidden = false; document.body.classList.remove('lutando'); document.body.append($('avisos')); tudo(); }
 function acabar(quis) {
-  const b = B; B = null; const x = MOTOR.extrato(b), c = x.total, o = b.onda, novo = o > (S.rec[b.grau] || 0);
+  const b = B; B = null; const x = MOTOR.extrato(b), dobro = S.passe ? 2 : 1, c = x.total * dobro, o = b.onda, novo = o > (S.rec[b.grau] || 0);
   S.pend = null; S.cred += c; S.partidas++; if (novo) S.rec[b.grau] = o; salvar(true); som('fim');
   $('r-tit').textContent = `Onda ${nf.format(o)}`; $('r-sub').textContent = (quis ? 'Partida encerrada.' : 'A torre caiu.') + (novo ? ' Novo recorde neste grau!' : ` Seu recorde neste grau é a onda ${S.rec[b.grau]}.`);
-  $('r-dados').innerHTML = [['Créditos das ondas', num(x.ondas)], ['Bônus de créditos', num(x.bonus)], [`Multiplicador do grau ${b.grau}`, nf2.format(x.fator) + 'x'], ['Créditos ganhos', num(c)], ['Inimigos abatidos', num(b.abates)], ['Suprimentos obtidos', num(b.supTotal)], ['Créditos no total', num(S.cred)]].map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join('');
+  $('r-dados').innerHTML = [['Créditos das ondas', num(x.ondas)], ['Bônus de créditos', num(x.bonus)], [`Multiplicador do grau ${b.grau}`, nf2.format(x.fator) + 'x'], ...(dobro > 1 ? [['Passe Sem Anúncios', '2x']] : []), ['Créditos ganhos', num(c)], ['Inimigos abatidos', num(b.abates)], ['Suprimentos obtidos', num(b.supTotal)], ['Créditos no total', num(S.cred)]].map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join('');
+  $('r-dobro').hidden = S.passe || !c; $('r-dobro').textContent = `Ver anúncio e dobrar: +${num(c)} créditos`;
+  $('r-dobro').onclick = () => anuncio(() => {
+    S.cred += c; salvar(true); som('compra'); $('r-dobro').hidden = true;
+    for (const d of $('r-dados').children) { const t = d.firstChild.textContent; if (t === 'Créditos ganhos') d.lastChild.textContent = num(c * 2) + ' (2x)'; if (t === 'Créditos no total') d.lastChild.textContent = num(S.cred); }
+  });
   $('d-res').showModal();
+}
+
+/* ---------- loja: login diário, marcos, anúncios e pacotes ---------- */
+const data = (d = 0) => { const x = new Date(); x.setDate(x.getDate() + d); return x.toLocaleDateString('sv-SE'); };   // AAAA-MM-DD no fuso do jogador
+const diaLogin = () => F.diaLogin(S.login, data(), data(-1));
+const premio = p => [p.cred && `${num(p.cred * F.fatorGrau(S.grauMax))} créditos`, p.dia && `${p.dia} diamantes`].filter(Boolean).join(' + ');
+const restaAnun = () => LOJA.anuncio.porDia - (S.anun.data === data() ? S.anun.n : 0);
+const reais = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+function pagarMarcos(g, onda) {         // cada marco paga uma vez por grau
+  let i = S.marcos[g] || 0, d = 0; const de = i;
+  while (i < LOJA.marcos.length && onda >= LOJA.marcos[i][0]) d += F.marcoDia(i++, g);
+  if (i > de) { S.marcos[g] = i; S.dia += d; if (B) aviso(`Marco da onda ${nf.format(LOJA.marcos[i - 1][0])}: +${d} diamantes`); }
+  return d;
+}
+function marcosAntigos() {              // paga os recordes feitos antes de os marcos existirem
+  let d = 0; for (const g in S.rec) d += pagarMarcos(+g, S.rec[g]);
+  if (d) { salvar(); aviso(`Marcos dos seus recordes: +${num(d)} diamantes`); }
+}
+let relAnun = 0;
+function anuncio(ok) {                  // demonstração: a rede de anúncios entra aqui no app final. Fechar antes do fim não dá prêmio
+  if (S.passe) return ok();
+  let s = LOJA.anuncio.seg; const mostra = () => { $('an-tempo').textContent = s > 0 ? `Prêmio em ${s} s` : 'Prêmio liberado'; $('an-ok').disabled = s > 0; };
+  clearInterval(relAnun); mostra(); $('d-anun').showModal(); relAnun = setInterval(() => { s--; mostra(); if (s <= 0) clearInterval(relAnun); }, 1000);
+  $('an-ok').onclick = () => { $('d-anun').close(); ok(); };
+}
+$('d-anun').addEventListener('close', () => clearInterval(relAnun)); $('an-nao').onclick = () => $('d-anun').close();
+function desenhaLoja() {
+  const n = diaLogin(), feito = n ? n - 1 : S.login.dia, r = restaAnun(), g = S.grau, pagos = S.marcos[g] || 0, A = LOJA.anuncio;
+  const linha = (attr, t, sub, em, off) => `<button class="up ${off ? 'sem' : ''}" ${attr} ${off ? 'disabled' : ''}><strong>${t}</strong><small>${sub}</small><em>${em}</em></button>`;
+  $('l-loja').innerHTML = '<p class="tit">Grátis todo dia</p>'
+    + `<div class="dias">${LOJA.login.map((p, i) => `<div class="${i < feito ? 'ok' : i === n - 1 ? 'hoje' : ''}"><b>Dia ${i + 1}</b>${p.cred ? `<span>${curto(p.cred * F.fatorGrau(S.grauMax))}<br>créd.</span>` : ''}${p.dia ? `<span class="d">${p.dia} diam.</span>` : ''}</div>`).join('')}</div>`
+    + (n ? linha('data-loja="login"', `Receber o dia ${n}`, 'Perder um dia volta ao dia 1', premio(LOJA.login[n - 1])) : linha('', 'Login diário recebido', 'Volte amanhã para o próximo dia', 'OK', true))
+    + linha('data-loja="anuncio"', S.passe ? 'Diamantes do dia' : 'Ver anúncio', `${r} de ${A.porDia} restantes hoje`, `${A.min} a ${A.max} diamantes`, r <= 0)
+    + `<p class="tit">Marcos do grau ${g}${g >= LOJA.grauDobro ? ' (em dobro)' : ''}: uma vez por grau, pagos na hora</p><div class="dias seis">${LOJA.marcos.map(([o], i) => `<div class="${i < pagos ? 'ok' : ''}"><b>${nf.format(o)}</b><span class="d">${F.marcoDia(i, g)} diam.</span></div>`).join('')}</div>`
+    + `<p class="tit">Pacotes de diamantes</p><p class="dica">${S.teste ? 'Modo de teste: tocar em um item simula a compra, sem cobrar nada.' : 'O pagamento ainda não está ligado neste protótipo. Nada é cobrado.'}</p>`
+    + LOJA.pacotes.map(([p, d, b], i) => linha(`data-loja="${i}"`, `${num(d)} diamantes`, b ? `Já com ${b}% de bônus` : `${nf1.format(d / p)} diamantes por real`, reais(p), !S.teste)).join('')
+    + linha('data-loja="passe"', 'Passe Sem Anúncios', S.passe ? (S.teste ? 'Ativo. Toque para desativar no teste' : 'Ativo') : 'Compra única. Remove os anúncios e dobra os créditos de toda partida', S.passe ? 'ATIVO' : reais(LOJA.passe), !S.teste);
+}
+function naLoja(k) {
+  if (k === 'login') { const n = diaLogin(); if (!n) return; const p = LOJA.login[n - 1]; aviso(`Dia ${n}: +${premio(p)}`); S.cred += Math.floor((p.cred || 0) * F.fatorGrau(S.grauMax)); S.dia += p.dia || 0; S.login = { dia: n, data: data() }; }
+  else if (k === 'anuncio') return restaAnun() > 0 && anuncio(() => {
+    const A = LOJA.anuncio, d = A.min + Math.floor(Math.random() * (A.max - A.min + 1)); S.anun = { data: data(), n: LOJA.anuncio.porDia - restaAnun() + 1 }; S.dia += d;
+    aviso(`+${d} ${d === 1 ? 'diamante' : 'diamantes'}`); som('compra'); salvar(true); tudo();
+  });
+  else if (!S.teste) return;            // sem pagamento de verdade, compra só existe no modo de teste
+  else if (k === 'passe') S.passe = !S.passe;
+  else { S.dia += LOJA.pacotes[k][1]; aviso(`Compra simulada: +${num(LOJA.pacotes[k][1])} diamantes`); }
+  som('compra'); salvar(true); tudo();
 }
 let ondaVista = 0;
 function mudouOnda() {
@@ -326,6 +382,7 @@ function mudouOnda() {
   const p = F.pesos(B.onda + 1), soma = p.reduce((a, c) => a + c, 0); $('prox').lastElementChild.innerHTML = DADOS.TIPOS.map((t, i) => [t, p[i]]).filter(x => x[1]).map(([t, v]) => `<span><img src="arte/${t}.svg" alt="">${INIMIGOS[t].nome}<b>${Math.round(v / soma * 100)}%</b></span>`).join('') + ((B.onda + 1) % 10 ? '' : '<span>Mais um chefe</span>');
   if (calmo && B.onda % 10 === 0) aviso('Chefe nesta onda!');
   if (B.onda >= ECON.ondaDesbloqueio && B.grau === S.grauMax && S.grauMax < 50) { S.grauMax++; S.dia += ECON.diamantesPorGrau; avisoGrau(); }
+  pagarMarcos(B.grau, B.onda);
   S.pend = { onda: B.onda, grau: B.grau, cred: MOTOR.creditos(B) }; salvar();
 }
 function hudQuadro() {
@@ -404,12 +461,12 @@ addEventListener('keydown', e => { if (B && e.code === 'Space' && e.target === d
 $('b-ajustes').onclick = () => { $('c-som').checked = S.som; $('c-teste').checked = S.teste; $('teste').hidden = !S.teste; $('b-zerar').textContent = 'Apagar meu progresso'; $('d-aj').showModal(); };
 $('aj-ok').onclick = () => $('d-aj').close();
 $('c-som').onchange = e => { S.som = e.target.checked; salvar(); };
-$('c-teste').onchange = e => { S.teste = e.target.checked; $('teste').hidden = !S.teste; salvar(); };
+$('c-teste').onchange = e => { S.teste = e.target.checked; $('teste').hidden = !S.teste; salvar(); if (!B) desenhaAba(); };
 $('t-cred').onclick = () => { S.cred += 1e5; salvar(); tudo(); };
 $('t-dia').onclick = () => { S.dia += 1000; salvar(); tudo(); };
 $('t-pesq').onclick = () => { if (!S.ativas.length) return aviso('Nenhuma pesquisa em andamento'); for (const a of S.ativas) S.pesq[a.id] = Math.min(maxP(a.id), nivelP(a.id) + (conta(a.id) ? 1 : 10)); S.ativas = S.ativas.filter(a => nivelP(a.id) < maxP(a.id)); salvar(); tudo(); aviso('Pesquisas adiantadas'); };
 $('t-grau').onclick = () => { if (S.grauMax < 50) { S.grauMax++; S.dia += ECON.diamantesPorGrau; salvar(); tudo(); avisoGrau(); } };
 $('b-zerar').onclick = e => { if (e.target.textContent !== 'Tocar de novo para apagar tudo') { e.target.textContent = 'Tocar de novo para apagar tudo'; return; } for (const k in S) delete S[k]; Object.assign(S, novoSave()); salvar(true); $('d-aj').close(); tudo(); aviso('Progresso apagado'); };
 
-resgatar(); tickPesquisa(); tudo(); requestAnimationFrame(laco); ligarNuvem();
+resgatar(); marcosAntigos(); tickPesquisa(); tudo(); requestAnimationFrame(laco); ligarNuvem();
 }

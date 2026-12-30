@@ -121,3 +121,14 @@ dialog input{width:22px;height:22px;accent-color:var(--ac)}
 }
 @media(max-width:400px){.seg button{padding:4px 7px;font-size:15px}.barra{gap:4px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dias.seis{grid-template-columns:repeat(6,minmax(0,1fr))}
+.dias div{display:grid;justify-items:center;align-content:start;padding:6px 1px;background:var(--pan);border-radius:8px;font-size:12px;line-height:1.25;color:#8fdcff;text-align:center}
+.dias b{font-size:15px;color:var(--ink)}
+.dias .d{color:#d3c5ff}
+.dias .ok{opacity:.45}
+.dias .ok b::after{content:" ✓"}
+.dias .hoje{box-shadow:inset 0 0 0 2px var(--ac)}
+#l-loja{--moeda:#d3c5ff;padding-top:4px}
+#abas .novo::after{content:"";display:inline-block;width:8px;height:8px;margin-left:5px;border-radius:50%;background:var(--ac);vertical-align:middle}
+@media(max-width:480px){#abas button{padding:6px 8px;font-size:17px}}

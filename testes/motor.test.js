@@ -139,3 +139,15 @@ test('velocidade do jogo: a pesquisa mais cara, em créditos e diamantes, até 1
   for (const u of Object.values(M.PORID)) { const m = u.tipo === 'conta' ? F.nivelMax(u) : F.pesqMax(u); ok.ok(soma(n => n < m ? F.custoPesq(u, n) : 0) < tot, u.nome); }
   ok.ok(soma(n => n < 100 ? F.custoPesq(null, n) : 0) < tot, 'pesquisas gerais');
 });
+
+test('GDD 17 a 19: login de 7 dias, marcos e pacotes', () => {
+  const L = D.LOJA, d = (u, h, o) => F.diaLogin(u, h, o);
+  ok.equal(d({ dia: 0, data: '' }, 'b', 'a'), 1); ok.equal(d({ dia: 3, data: 'b' }, 'b', 'a'), 0, 'uma vez por dia');
+  ok.equal(d({ dia: 3, data: 'a' }, 'b', 'a'), 4); ok.equal(d({ dia: 7, data: 'a' }, 'b', 'a'), 1); ok.equal(d({ dia: 5, data: 'x' }, 'b', 'a'), 1, 'quebrou a sequência');
+  ok.equal(L.login.length, 7); ok.equal(F.marcoDia(0, 30), 2 * F.marcoDia(0, 29));
+  ok.deepEqual(L.pacotes.map(p => p[1]), [100, 280, 600, 1300, 3220, 7500]);
+  // sem pagar nada, graus e marcos bastam para a velocidade máxima (GDD 19.4: nada bloqueado por pagamento)
+  let gratis = 49 * D.ECON.diamantesPorGrau, vel = 0; for (let g = 1; g <= 50; g++) L.marcos.forEach((_, i) => gratis += F.marcoDia(i, g));
+  const v = D.GERAIS.find(x => x.id === 'propulsao'); for (let n = 0; n < v.niveis; n++) vel += v.dia(n);
+  ok.ok(gratis > vel, `${gratis} de graça, ${vel} para a velocidade`);
+});

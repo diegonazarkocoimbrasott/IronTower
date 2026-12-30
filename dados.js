@@ -174,7 +174,24 @@ const DADOS = (() => {
     pesq: { mult: 60, curva: 2, seg: 7200, segCurva: 2 }, // CRÉDITOS e tempo
   };
 
+  // DIAMANTES e rentabilização (GDD 7.3, 17.1, 18 e 19).
+  const LOJA = {
+    // GDD 17.1: 7 dias, e quebrar a sequência volta ao dia 1. Os créditos são multiplicados pelo fator do maior grau aberto (AJUSTE).
+    // No dia 7 o GDD dá também uma carta rara: enquanto as cartas não existem, ela vira mais 10 diamantes.
+    login: [{ cred: 50 }, { cred: 100 }, { cred: 200 }, { cred: 400 }, { cred: 800 }, { cred: 1500 }, { cred: 3000, dia: 20 }],
+    // Marcos [onda, diamantes], uma vez por grau. O GDD cita os marcos sem dar valores (AJUSTE). Em dobro do grau 30 em diante (GDD 6.6).
+    marcos: [[250, 10], [500, 20], [1000, 40], [2000, 60], [3000, 80], [5000, 120]], grauDobro: 30,
+    // GDD 18. seg é a duração da demonstração; o anúncio real virá da rede de anúncios, com até 30 segundos.
+    anuncio: { min: 1, max: 3, porDia: 5, seg: 5 },
+    // GDD 19 e 19.2: preço em R$ e total de diamantes, já com o bônus dos pacotes maiores
+    pacotes: [[9.90, 100], [24.90, 280], [49.90, 600], [99.90, 1300], [149.99, 3220, 15], [199.99, 7500, 25]],
+    passe: 29.90,
+  };
+
   const F = {
+    marcoDia: (i, g) => LOJA.marcos[i][1] * (g >= LOJA.grauDobro ? 2 : 1),
+    // próximo dia do login: ultimo = { dia, data }, com datas AAAA-MM-DD. 0 = já recebeu hoje
+    diaLogin: (ultimo, hoje, ontem) => ultimo.data === hoje ? 0 : ultimo.data === ontem ? ultimo.dia % 7 + 1 : 1,
     // nivel = níveis já comprados neste lugar. Na partida o preço sempre começa no do nível 1, seja qual for
     // o nível do hub (pedido do Diego, 30/12/2026): é para isso que servem as compras caras do hub.
     custo(u, nivel, modo = 'part') {
@@ -222,6 +239,6 @@ const DADOS = (() => {
       return Math.min(u.cap, u.b * (1 + u.g * N));
     },
   };
-  return { VERSAO, TORRE, ECON, DIFICULDADE, INIMIGOS, TIPOS: Object.keys(INIMIGOS), UPGRADES, GERAIS, PESQ, UNID, F };
+  return { VERSAO, TORRE, ECON, DIFICULDADE, INIMIGOS, TIPOS: Object.keys(INIMIGOS), UPGRADES, GERAIS, PESQ, UNID, LOJA, F };
 })();
 if (typeof module !== 'undefined') module.exports = DADOS;
