@@ -15,7 +15,7 @@ const DADOS = (() => {
   const ECON = {
     porAbate: 16, porOnda: 40,        // SUPRIMENTOS (AJUSTE)
     creditoPorOnda: 20,               // basePartida = 20 × onda (AJUSTE, ver GDD 7.1)
-    porGrau: .8,                      // fator do grau: créditos, vida e ataque dos inimigos
+    porGrau: .8, porGrauAlto: 1.2, grauAlto: 10, // fator do grau (créditos, vida e ataque dos inimigos): +0,8x por grau, e +1,2x do grau 10 em diante
     curva: 1.18,                      // GDD 8.5
     creditoAbate: 2, creditoOnda: 40, // CRÉDITOS extras de Créditos por Eliminação e por Onda, com 100% (AJUSTE)
     diamantesPorGrau: 100,            // GDD 6.3
@@ -26,7 +26,7 @@ const DADOS = (() => {
   // fórmulas são lineares: no grau 11 a partida quase não acabava. 1 = sem efeito.
   // vidaOnda e danoOnda multiplicam a cada onda (1,008 = 2,2x na onda 100, 10,9x na 300).
   // O efeito começa fraco no grau 1 (partidas de milhares de ondas) e cresce até 100% no grau 25 (inicio e grauCheio).
-  // Assim o grau pesa de dois jeitos: +0,8x por grau em vida, ataque e créditos (porGrau) e ondas que apertam mais rápido.
+  // Assim o grau pesa de dois jeitos: fator do grau em vida, ataque e créditos (porGrau e porGrauAlto) e ondas que apertam mais rápido.
   const DIFICULDADE = { vidaOnda: 1.008, danoOnda: 1.006, inicio: .18, grauCheio: 25 };
 
   // GDD 3.3 e 5.2. vel em unidades por segundo. arte = arquivo em arte/
@@ -167,8 +167,9 @@ const DADOS = (() => {
     custo(u, nivel, modo = 'part') {
       return u.tipo === 'conta' ? u.custo * UNID[modo].mult * Math.pow(UNID[modo].curva, nivel) : u.custo * Math.pow(ECON.curva, nivel + 1);
     },
-    // Pedido do Diego (30/12/2026): o mesmo fator para ataque e vida dos inimigos e para os créditos, +0,8x por grau.
-    fatorGrau: g => 1 + ECON.porGrau * (g - 1),
+    // Pedido do Diego (30/12/2026): o mesmo fator para ataque e vida dos inimigos e para os créditos.
+    // +0,8x por grau até o 9 (7,4x) e +1,2x por grau do 10 (8,6x) em diante.
+    fatorGrau: g => 1 + ECON.porGrau * (Math.min(g, ECON.grauAlto - 1) - 1) + ECON.porGrauAlto * Math.max(0, g - ECON.grauAlto + 1),
     ataqueGrau: g => F.fatorGrau(g),
     vidaGrau: g => F.fatorGrau(g),
     pesoGrau: g => Math.min(1, DIFICULDADE.inicio + (1 - DIFICULDADE.inicio) * (g - 1) / (DIFICULDADE.grauCheio - 1)),
