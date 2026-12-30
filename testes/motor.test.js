@@ -78,7 +78,8 @@ test('melhoria grátis: sorteada a cada onda, nunca na compra', () => {
   ok.equal(b.s.gAta, .5); b.sup = 1e12;
   for (let i = 0; i < 40; i++) { const x = b.sup, c = M.custo(b, M.PORID.hp); ok.ok(M.comprar(b, M.PORID.hp)); ok.equal(b.sup, x - c, 'toda compra cobra'); }
   ok.equal(b.gratis.length, 0);
-  let ondas = 0, ganhos = 0, o = b.onda;
-  while (ondas < 60) { b.ini.length = 0; b.fila.length = 0; M.passo(b, 1 / 10); if (b.onda !== o) { o = b.onda; ondas++; ok.ok(b.gratis.length <= 3); ganhos += b.gratis.length; for (const id of b.gratis) { ok.notEqual(M.PORID[id].tipo, 'conta'); ok.ok(M.liberado(s, M.PORID[id])); } b.gratis.length = 0; } else ok.equal(b.gratis.length, 0); }
+  let ondas = 0, ganhos = 0, tres = 0, o = b.onda;
+  while (ondas < 60) { b.ini.length = 0; b.fila.length = 0; M.passo(b, 1 / 10); if (b.onda !== o) { o = b.onda; ondas++; ok.equal(new Set(b.gratis.map(id => M.PORID[id].ramo)).size, b.gratis.length, 'no máximo uma por ramo'); tres += b.gratis.length === 3; ganhos += b.gratis.length; for (const id of b.gratis) { ok.notEqual(M.PORID[id].tipo, 'conta'); ok.ok(M.liberado(s, M.PORID[id])); } b.gratis.length = 0; } else ok.equal(b.gratis.length, 0); }
+  ok.ok(tres > 0, 'as três podem sair na mesma onda');
   ok.ok(ganhos > 50 && ganhos < 130, 'cerca de 90 em 60 ondas com 50%, veio ' + ganhos);
 });

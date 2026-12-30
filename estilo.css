@@ -107,7 +107,7 @@ dialog input{width:22px;height:22px;accent-color:var(--ac)}
 #avisos{position:fixed;top:64px;left:50%;transform:translateX(-50%);display:grid;gap:6px;z-index:9;pointer-events:none;width:min(420px,calc(100vw - 32px))}
 #avisos p{background:#fbeedd;color:#2a1208;border-radius:8px;padding:10px 14px;font-weight:600;text-align:center}
 #campo #avisos{position:absolute;top:94px;left:auto;right:10px;transform:none;width:min(200px,45%)}
-#campo #avisos p{padding:6px 10px;font-size:14px;line-height:1.25;background:#fbeedde6}
+#campo #avisos p{white-space:pre-line;padding:6px 10px;font-size:14px;line-height:1.25;background:#fbeedde6}
 @media(min-width:801px){body{overflow:hidden}}
 @media(max-width:800px){
  #topo{gap:4px 16px}#moedas{order:3;flex-basis:100%;justify-content:space-between}h1{flex:1}

@@ -290,7 +290,8 @@ function acabar(quis) {
 }
 let ondaVista = 0;
 function mudouOnda() {
-  for (const id of B.gratis) aviso(`Grátis nesta onda: ${nomeDe(id)} +1 nível`, true);
+  // até três por onda, uma de cada ramo, juntas no mesmo aviso
+  if (B.gratis.length) aviso('Grátis nesta onda\n' + B.gratis.map(id => `${RAMOS.find(r => r[0] === MOTOR.PORID[id].ramo)[1]}: ${nomeDe(id)} +1`).join('\n'), true);
   if (B.gratis.length) { B.gratis.length = 0; valores('bat'); }
   ondaVista = B.onda; $('h-onda').textContent = 'Onda ' + nf.format(B.onda);
   const p = F.pesos(B.onda + 1), soma = p.reduce((a, c) => a + c, 0); $('prox').lastElementChild.innerHTML = DADOS.TIPOS.map((t, i) => [t, p[i]]).filter(x => x[1]).map(([t, v]) => `<span><img src="arte/${t}.svg" alt="">${INIMIGOS[t].nome}<b>${Math.round(v / soma * 100)}%</b></span>`).join('') + ((B.onda + 1) % 10 ? '' : '<span>Mais um chefe</span>');
