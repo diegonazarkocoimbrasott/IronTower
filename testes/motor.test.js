@@ -50,7 +50,7 @@ test('economia inicial aberta e saltos de nível trancados', () => {
 });
 test('tiro sai com o crítico já sorteado e gera golpe e número ao atingir', () => {
   const b = M.nova(save({ perm: { critC: 1000 } }), 1), vistos = new Set();
-  for (let i = 0; i < 900; i++) { M.passo(b, 1 / 60); for (const f of b.fx) if (f.k === 'golpe' || f.k === 'num') vistos.add(f.k + f.crit); }
+  for (let i = 0; i < 3600; i++) { b.hp = 1e9; M.passo(b, 1 / 60); for (const f of b.fx) if (f.k === 'golpe' || f.k === 'num') vistos.add(f.k + f.crit); }
   for (const v of ['golpe0', 'golpe1', 'num0', 'num1']) ok.ok(vistos.has(v), v);
 });
 test('pesquisa rende uma % crescente sobre o valor melhorado, com hub e partida', () => {

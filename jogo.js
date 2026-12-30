@@ -126,7 +126,7 @@ const geral = id => GERAIS.find(p => p.id === id), nomeDe = id => (MOTOR.PORID[i
 const alcance = () => B ? B.s.alc : F.total(MOTOR.PORID.alc, S.perm.alc || 0, 0, nivelP('alc'));
 const total = (u, pe, pa, pq = nivelP(u.id)) => { const v = F.total(u, pe, pa, pq); return u.id === 'orbR' ? Math.min(v, alcance()) : v; };
 const desconto = () => (1 - .004 * nivelP('otimizacao')) * (1 - F.descontoGrau(S.grauMax));
-let ramo = { perm: 'ataque', bat: 'ataque' }, qtd = { perm: 1, bat: 1 }, aba = 'perm', cat = 'ataque', B = null;
+let ramo = { perm: 'ataque', bat: 'ataque' }, qtd = { perm: 1, bat: 1 }, aba = 'ini', cat = 'ataque', B = null;
 // quantas atualizações o item aceita: 10.000, ou menos se o valor chega antes ao teto (GDD 8.4)
 function nivelTeto(u, modo) {
   const pe = S.perm[u.id] || 0, pq = nivelP(u.id), cheio = n => { const [a, c] = modo === 'perm' ? [n, 0] : [pe, n]; return u.id === 'orbR' ? total(u, a, c) >= alcance() - 1e-9 : F.cheio(u, a, c, pq); };
@@ -225,7 +225,7 @@ function avisoGrau() {                  // diz o que o novo grau permite liberar
 }
 function desenhaDesb() {
   const us = UPGRADES.filter(u => u.lib && !S.lib[u.id]).sort((a, b) => Math.max(a.grau - S.grauMax, 0) - Math.max(b.grau - S.grauMax, 0) || a.lib - b.lib);
-  $('desb-info').textContent = us.length ? `${us.length} itens para liberar, do mais barato ao mais caro. Alguns só abrem quando você chega ao grau indicado. Pague em créditos ou em diamantes: o item abre nos permanentes, na partida e na pesquisa.` : 'Todos os itens estão liberados.';
+  $('desb-info').textContent = us.length ? `${us.length === 1 ? '1 item' : us.length + ' itens'} para liberar, em créditos ou diamantes. Alguns esperam o grau indicado. O item abre nos permanentes, na partida e na pesquisa.` : 'Todos os itens estão liberados.';
   $('l-desb').innerHTML = us.map(trava).join(''); precos();
 }
 function efeitoP(u) {                   // o que a pesquisa do item já dá e o que o próximo nível dá
@@ -267,19 +267,26 @@ function relogio() {
 function moedas() { $('m-cred').textContent = num(S.cred); $('m-dia').textContent = num(S.dia); $('m-frag').textContent = num(S.frag); }
 function desenhaGrau() {
   const g = S.grau, livre = g <= S.grauMax;
-  $('g-nome').textContent = 'Grau ' + g; $('g-info').textContent = `Créditos ${nf2.format(F.creditoGrau(g))}x · recorde: ${S.rec[g] ? 'onda ' + S.rec[g] : 'nenhum'}`;
-  $('g-req').textContent = livre ? (g === S.grauMax && g < 50 ? `Inimigos ${num(F.vidaGrau(g))}x · onda ${ECON.ondaDesbloqueio} abre o grau ${g + 1} e dá ${ECON.diamantesPorGrau} diamantes` : `Vida e ataque dos inimigos: ${num(F.vidaGrau(g))}x`) : `Bloqueado: alcance a onda ${ECON.ondaDesbloqueio} no grau ${g - 1}`;
-  $('b-iniciar').disabled = !livre; $('g-menos').disabled = g <= 1; $('g-mais').disabled = g >= Math.min(50, S.grauMax + 1);
+  $('g-nome').textContent = 'Grau ' + g; $('g-cred').textContent = nf2.format(F.creditoGrau(g)) + 'x'; $('g-ini').textContent = num(F.vidaGrau(g)) + 'x'; $('g-rec').textContent = S.rec[g] ? 'Onda ' + nf.format(S.rec[g]) : 'Nenhum';
+  $('g-req').textContent = livre ? (g === S.grauMax && g < 50 ? `Chegue à onda ${ECON.ondaDesbloqueio} para abrir o grau ${g + 1} e ganhar ${ECON.diamantesPorGrau} diamantes` : '') : `Bloqueado: alcance a onda ${ECON.ondaDesbloqueio} no grau ${g - 1}`;
+  $('b-iniciar').disabled = !livre; $('portao').classList.toggle('fechado', !livre); $('g-menos').disabled = g <= 1; $('g-mais').disabled = g >= Math.min(50, S.grauMax + 1);
 }
 function seg(id, ops, atual, fn) {
   $(id).innerHTML = ops.map(([v, t]) => `<button data-v="${v}" aria-pressed="${v == atual()}">${t}</button>`).join('');
   $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; fn(b.dataset.v); for (const x of $(id).children) x.setAttribute('aria-pressed', x === b); };
 }
+function resumo() {                     // o que está acontecendo no hub, na tela inicial
+  const n = S.ativas.length, f = Math.min(...S.ativas.map(a => a.fim));
+  $('s-pesq').textContent = n ? `${n} de ${S.slots} vagas em uso. Próxima termina em ${dur(Math.max(0, (f - Date.now()) / 1000)).replaceAll(' ', '\u00a0')}` : `Nenhuma em andamento, ${S.slots} vagas livres`;
+  $('s-login').textContent = diaLogin() ? 'Pronto para receber na Loja' : 'Já recebido hoje';
+  $('s-login').parentNode.classList.toggle('novo', diaLogin() > 0);
+}
 function desenhaAba() {
   for (const b of $('abas').children) b.setAttribute('aria-selected', b.dataset.aba === aba);
+  $('hub').dataset.tela = aba;
   $('abas').lastElementChild.classList.toggle('novo', diaLogin() > 0);
-  for (const k of ['perm', 'pesq', 'desb', 'loja']) $('a-' + k).hidden = k !== aba;
-  ({ perm: () => linhas('perm'), pesq: desenhaPesq, desb: desenhaDesb, loja: desenhaLoja })[aba]();
+  for (const k of ['ini', 'perm', 'pesq', 'desb', 'loja']) $('a-' + k).hidden = k !== aba;
+  ({ ini: resumo, perm: () => linhas('perm'), pesq: desenhaPesq, desb: desenhaDesb, loja: desenhaLoja })[aba]();
 }
 function tudo() { moedas(); desenhaGrau(); desenhaAba(); }
 for (const m of ['perm', 'bat']) {
@@ -303,7 +310,6 @@ document.addEventListener('click', e => {
 });
 $('g-menos').onclick = () => { S.grau--; salvar(); desenhaGrau(); if (aba === 'loja') desenhaLoja(); };
 $('g-mais').onclick = () => { S.grau++; salvar(); desenhaGrau(); if (aba === 'loja') desenhaLoja(); };
-$('palco-hub').innerHTML = [['arena', 50, 47, 1300], ['torre', 50, 34, 150], ['comum', 17, 22, 58], ['tanque', 84, 17, 74], ['voador', 30, 9, 60], ['eliteTerra', 13, 52, 78], ['regenerador', 88, 50, 62], ['voadorPesado', 70, 7, 70]].map(([n, x, y, w]) => `<img src="arte/${n}.svg" alt="" style="left:${x}%;top:${y}%;width:${w}px">`).join('');
 
 /* ---------- arte: cada figura é um arquivo em arte/. Troque o arquivo para trocar o desenho ---------- */
 const ARTE = {}, TIROS = ['tiro', 'tiro-critico', 'tiro-super'], GOLPES = ['golpe', 'golpe-critico', 'golpe-super'];
@@ -334,7 +340,7 @@ $('b-fim').onclick = () => { if (B) acabar(true); };
 $('b-iniciar').onclick = iniciar; $('r-denovo').onclick = iniciar;
 $('r-hub').onclick = () => { $('d-res').close(); hub(); };
 $('d-res').addEventListener('cancel', e => { e.preventDefault(); $('d-res').close(); hub(); });
-function hub() { B = null; $('batalha').hidden = true; $('hub').hidden = false; document.body.classList.remove('lutando'); document.body.append($('avisos')); tudo(); }
+function hub() { B = null; aba = 'ini'; $('batalha').hidden = true; $('hub').hidden = false; document.body.classList.remove('lutando'); document.body.append($('avisos')); tudo(); }
 function acabar(quis) {
   const b = B; B = null; const x = MOTOR.extrato(b), dobro = S.passe ? 2 : 1, c = x.total * dobro, o = b.onda, novo = o > (S.rec[b.grau] || 0);
   S.pend = null; S.cred += c; S.partidas++; if (novo) S.rec[b.grau] = o; salvar(true); som('fim');
@@ -477,7 +483,7 @@ function laco(t) {
 }
 setInterval(() => {
   const m = tickPesquisa(); if (m && B) valores('bat');
-  if (!B && !$('hub').hidden) { if (m) { moedas(); desenhaAba(); } else if (aba === 'pesq') relogio(); }
+  if (!B && !$('hub').hidden) { if (m) { moedas(); desenhaAba(); } else if (aba === 'pesq') relogio(); else if (aba === 'ini') resumo(); }
   nuvem();
 }, 1000);
 addEventListener('keydown', e => { if (B && e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('b-pausa').click(); } });

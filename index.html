@@ -10,7 +10,6 @@
 </head>
 <body>
 <header id="topo">
-  <h1>Iron Tower</h1>
   <dl id="moedas">
     <div style="--c:#38bdf8"><dt>Créditos</dt><dd id="m-cred">0</dd></div>
     <div style="--c:#b9a5ff"><dt>Diamantes</dt><dd id="m-dia">0</dd></div>
@@ -20,25 +19,27 @@
 </header>
 
 <main id="hub">
-  <section id="cena">
-    <div id="palco-hub" aria-hidden="true"></div>
-    <div id="partida">
+  <section id="paineis">
+    <div id="a-ini" class="aba">
+      <h1>Iron Tower</h1>
       <div id="grau">
         <button id="g-menos" class="sec" aria-label="Grau anterior">−</button>
-        <div><b id="g-nome">Grau 1</b><span id="g-info"></span></div>
+        <div id="portao"><img src="arte/portao.svg" alt=""><b id="g-nome">Grau 1</b></div>
         <button id="g-mais" class="sec" aria-label="Próximo grau">+</button>
       </div>
+      <dl id="ficha">
+        <div><dt>Créditos</dt><dd id="g-cred"></dd></div>
+        <div><dt>Inimigos</dt><dd id="g-ini"></dd></div>
+        <div><dt>Recorde</dt><dd id="g-rec"></dd></div>
+      </dl>
       <p id="g-req"></p>
       <button id="b-iniciar" class="pri">Iniciar partida</button>
+      <div id="resumo">
+        <button data-aba="pesq"><strong>Pesquisa</strong><small id="s-pesq"></small></button>
+        <button data-aba="loja"><strong>Prêmio diário</strong><small id="s-login"></small></button>
+      </div>
+      <footer>Protótipo v5.1. <span id="salvo"></span></footer>
     </div>
-  </section>
-  <section id="paineis">
-    <nav id="abas" role="tablist">
-      <button role="tab" data-aba="perm">Permanentes</button>
-      <button role="tab" data-aba="pesq">Pesquisa</button>
-      <button role="tab" data-aba="desb">Liberar itens</button>
-      <button role="tab" data-aba="loja">Loja</button>
-    </nav>
     <div id="a-perm" class="aba">
       <div class="barra"><div class="seg" id="ramo-hub"></div><div class="seg" id="qtd-hub"></div></div>
       <p class="dica">Melhorias permanentes, pagas em Créditos.</p>
@@ -48,7 +49,13 @@
     <div id="a-desb" class="aba"><p class="dica" id="desb-info"></p><div class="lista" id="l-desb"></div></div>
     <div id="a-loja" class="aba"><div class="lista" id="l-loja"></div></div>
   </section>
-  <footer>IRON TOWER: Protótipo v5.1. <span id="salvo"></span></footer>
+  <nav id="abas" role="tablist">
+    <button role="tab" data-aba="ini"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.500 12 4l9 7.500M6 10v10h12V10M10 20v-6h4v6"/></svg><span>Início</span></button>
+    <button role="tab" data-aba="perm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V6M6 12l6-6 6 6M5 20h14"/></svg><span>Permanentes</span></button>
+    <button role="tab" data-aba="pesq"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L4.500 18.500Q4 21 6.500 21h11q2.500 0 2-2.500L14 9V3M7.500 15h9"/></svg><span>Pesquisa</span></button>
+    <button role="tab" data-aba="desb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.500-2M12 15v2.500"/></svg><span>Liberar</span></button>
+    <button role="tab" data-aba="loja"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 13H5zM8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Loja</span></button>
+  </nav>
 </main>
 
 <main id="batalha" hidden>
