@@ -85,8 +85,14 @@ async function ligarNuvem() {
 
 /* ---------- formatos ---------- */
 const nf = new Intl.NumberFormat('pt-BR'), nf1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }), nf2 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
-const num = x => x >= 1e6 ? x.toExponential(2).replace('.', ',').replace('e+', 'e') : nf.format(Math.floor(x));
-const mi = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 2 });   // 2,95 bi
+// pedido do Diego (30/12/2026): valores grandes abreviados. Mi, Bi, Tri, Qua(trilhões), Qui(ntilhões), Sex, Set, Oct, Non, Dec
+const ABREV = ['Mi', 'Bi', 'Tri', 'Qua', 'Qui', 'Sex', 'Set', 'Oct', 'Non', 'Dec'];
+const num = x => {
+  if (!(x >= 1e6)) return nf.format(Math.floor(x));
+  let i = Math.min(ABREV.length - 1, Math.floor(Math.log10(x) / 3) - 2), v = x / 10 ** (6 + 3 * i); if (v < 1) v = x / 10 ** (6 + 3 * --i);
+  return v >= 1e6 ? x.toExponential(2).replace('.', ',').replace('e+', 'e') : nf2.format(Math.floor(v * 100 + 1e-6) / 100) + ' ' + ABREV[i];
+};
+const creds = x => num(x) + (x >= 1e6 ? ' de créditos' : ' créditos');
 const curto = x => x >= 1e6 ? num(x) : x >= 1e4 ? nf1.format(x / 1e3) + 'k' : nf.format(Math.ceil(x));
 const val = (u, v) => ({ n: () => v < 100 ? nf1.format(v) : num(v), '%': () => nf1.format(v * 100) + '%', '%o': () => nf1.format(v * 100) + '% por onda', '%s': () => nf2.format(v * 100) + '% HP/s', x: () => nf2.format(v) + 'x',
   '/s': () => nf2.format(v) + '/s', s: () => nf1.format(v) + ' s', u: () => nf.format(Math.round(v)), r: () => nf2.format(v), '#': () => nf.format(v) })[u.f]();
@@ -112,7 +118,7 @@ const desconto = () => (1 - .004 * nivelP('otimizacao')) * (1 - F.descontoGrau(S
 let ramo = { perm: 'ataque', bat: 'ataque' }, qtd = { perm: 1, bat: 1 }, aba = 'perm', cat = 'ataque', B = null;
 // quantas atualizações o item aceita: 10.000, ou menos se o valor chega antes ao teto (GDD 8.4)
 function nivelTeto(u, modo) {
-  const topo = (u.id === 'orbR' ? alcance() : u.cap) - 1e-9, pe = S.perm[u.id] || 0, cheio = n => u.tipo !== 'tempo' && (modo === 'perm' ? total(u, n, 0) : total(u, pe, n)) >= topo;
+  const pe = S.perm[u.id] || 0, pq = nivelP(u.id), cheio = n => { const [a, c] = modo === 'perm' ? [n, 0] : [pe, n]; return u.id === 'orbR' ? total(u, a, c) >= alcance() - 1e-9 : F.cheio(u, a, c, pq); };
   let a = 0, b = F.nivelMax(u) - (modo === 'perm' ? 0 : pe); if (!cheio(b)) return b;
   while (a < b) { const m = (a + b) >> 1; if (cheio(m)) b = m; else a = m + 1; }
   return a;
@@ -122,7 +128,7 @@ function plano(modo, u) {              // quanto a compra leva e quanto custa
   const outro = u.tipo !== 'conta' ? 0 : nivelP(u.id) + (modo === 'bat' ? S.perm[u.id] || 0 : S.ativas.some(a => a.id === u.id) ? 1 : 0);   // unidades já usadas do total
   const teto = u.tipo === 'conta' ? F.nivelMax(u) - outro : nivelTeto(u, modo), k = modo === 'perm' ? desconto() : 1, quer = qtd[modo];
   let n = n0, tot = 0;
-  while (n < teto && n - n0 < (quer || 500)) { const c = (modo === 'perm' ? F.custo(u, n + (u.tipo === 'conta' ? outro : 0), 'perm') : F.custo(u, n)) * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
+  while (n < teto && n - n0 < (quer || 500)) { const c = (modo === 'perm' ? F.custo(u, n + (u.tipo === 'conta' ? outro : 0), 'perm') : F.custo(u, (B.pagos[u.id] || 0) + n - n0)) * k; if (!quer && tot + c > caixa && n > n0) break; tot += c; n++; }
   return { n0, qtd: n - n0, tot, teto: Math.max(teto, n0), max: n0 >= teto, pode: n > n0 && tot <= caixa };
 }
 function compra(modo, u) {
@@ -147,7 +153,7 @@ const conta = id => MOTOR.PORID[id]?.tipo === 'conta';
 // nível máximo da pesquisa: 100, ou o que falta para o total do jogo nos itens contados
 const maxP = id => conta(id) ? Math.max(nivelP(id), F.nivelMax(MOTOR.PORID[id]) - (S.perm[id] || 0)) : geral(id)?.niveis || F.pesqMax(MOTOR.PORID[id]);
 // item que já está no valor máximo do jogo: pesquisar mais não mudaria nada
-const cheioP = id => { const u = MOTOR.PORID[id]; return !!u && !conta(id) && u.tipo !== 'tempo' && total(u, S.perm[id] || 0, 0) >= (id === 'orbR' ? alcance() : u.cap) - 1e-9; };
+const cheioP = id => { const u = MOTOR.PORID[id]; return !!u && !conta(id) && u.tipo !== 'tempo' && total(u, S.perm[id] || 0, 0) >= (id === 'orbR' ? alcance() : u.pesqSoma ? 1 : u.cap) - 1e-9; };
 function pesquisar(id) {                // um nível por vez: o próximo só começa quando o jogador pedir
   const desde = Date.now();
   if (nivelP(id) >= maxP(id) || cheioP(id) || S.cred < custoP(id) || S.dia < diaP(id)) return false;
@@ -165,7 +171,7 @@ function tickPesquisa() {               // também cobre o tempo com o jogo fech
 }
 function resgatar() {
   if (!S.pend) return; const p = S.pend; S.pend = null; S.cred += p.cred; S.rec[p.grau] = Math.max(S.rec[p.grau] || 0, p.onda);
-  if (p.cred) aviso(`Partida anterior encerrada na onda ${p.onda}: +${num(p.cred)} créditos`); salvar();
+  if (p.cred) aviso(`Partida anterior encerrada na onda ${p.onda}: +${creds(p.cred)}`); salvar();
 }
 
 /* ---------- listas ---------- */
@@ -212,6 +218,7 @@ function efeitoP(u) {                   // o que a pesquisa do item já dá e o 
   const n = nivelP(u.id), pe = S.perm[u.id] || 0, max = n >= maxP(u.id);
   if (u.tipo === 'conta') { const t = total(u, pe, 0); return `${t} de ${u.cap} no total do jogo · ` + (t >= u.cap ? 'completo' : `cada nível dá +1`); }
   if (cheioP(u.id)) return `Já está no valor máximo: ${val(u, total(u, pe, 0))}`;
+  if (u.pesqSoma) return `Chance ${val(u, total(u, pe, 0, n))}` + (max ? '' : ` → ${val(u, total(u, pe, 0, n + 1))}`) + (n < 50 ? ' · muito cara a partir do 50' : '');
   if (!F.valor(u, pe, 0)) return 'Só rende depois do 1º nível do item';
   const p = x => nf1.format(F.bonusItem(u, x) * 100) + '%', fino = v => v >= 1e4 ? num(v) : u.f[0] === '%' ? nf2.format(v * 100) + '%' : 'nus'.includes(u.f) ? nf2.format(v) + (u.f === 's' ? ' s' : '') : val(u, v), a = fino(total(u, pe, 0, n)), b = fino(total(u, pe, 0, n + 1));
   return `+${p(n)}` + (max ? '' : ` → +${p(n + 1)}`) + ` do valor · ${a}` + (max || a === b ? '' : ` → ${b}`);
@@ -219,18 +226,20 @@ function efeitoP(u) {                   // o que a pesquisa do item já dá e o 
 function desenhaPesq() {
   const prox = PESQ.slots[S.slots - PESQ.slotsGratis];
   $('pesq-info').innerHTML = `${S.ativas.length} de ${S.slots} em andamento. Pague em Créditos: cada pesquisa faz um nível e para. Ela avança com o jogo fechado, e quanto maior o nível, mais tempo leva.` + (prox ? `<button class="sec" id="b-slot" ${S.dia < prox ? 'disabled' : ''}>Mais uma vaga: ${num(prox)} diamantes</button>` : '');
-  const grupo = id => MOTOR.PORID[id]?.ramo || 'geral';
+  const grupo = id => MOTOR.PORID[id]?.ramo || geral(id)?.ramo || 'geral';
   $('cat-pesq').innerHTML = GRUPOS.map(([g, t]) => { const k = S.ativas.filter(a => grupo(a.id) === g).length; return `<button data-cat="${g}" aria-pressed="${g === cat}">${t}${k ? ` (${k})` : ''}</button>`; }).join('');
   const item = (id, nome, ef) => {
     const n = nivelP(id);
     if (S.ativas.some(x => x.id === id)) return `<button class="up" data-acel="${id}"><strong>${nome} · nível ${n} de ${maxP(id)}</strong><small>${ef}</small><em></em><u><i></i></u></button>`;
     if (n >= maxP(id) || cheioP(id)) return `<div class="up max"><strong>${nome} · nível ${n} de ${maxP(id)}</strong><small>${ef}</small><em>MÁX</em></div>`;
-    return `<button class="up ${S.cred < custoP(id) || S.dia < diaP(id) || S.ativas.length >= S.slots ? 'sem' : ''}" data-pesq="${id}"><strong>${nome} · nível ${n} de ${maxP(id)}</strong><small>${ef}</small><em>${diaP(id) ? `${mi.format(custoP(id))} de créditos<b>${num(diaP(id))} diamantes</b>` : num(Math.ceil(custoP(id)))}<span>${dur(tempoP(id))}</span></em></button>`;
+    return `<button class="up ${S.cred < custoP(id) || S.dia < diaP(id) || S.ativas.length >= S.slots ? 'sem' : ''}" data-pesq="${id}"><strong>${nome} · nível ${n} de ${maxP(id)}</strong><small>${ef}</small><em>${diaP(id) ? `${creds(custoP(id))}<b>${num(diaP(id))} diamantes</b>` : num(Math.ceil(custoP(id)))}<span>${dur(tempoP(id))}</span></em></button>`;
   };
-  if (cat === 'geral') $('l-pesq').innerHTML = GERAIS.map(p => S.grauMax < p.grau ? `<div class="up trava"><strong>${CAD}${p.nome}</strong><small>Abre no grau ${p.grau}. ${p.efeito(0)}</small></div>` : item(p.id, p.nome, p.efeito(nivelP(p.id)))).join('');
+  const linhaG = p => S.grauMax < p.grau || p.pede && !nivelP(p.pede) ? `<div class="up trava"><strong>${CAD}${p.nome}</strong><small>${S.grauMax < p.grau ? `Abre no grau ${p.grau}` : `Abre com o 1º nível de ${nomeDe(p.pede)}`}. ${p.efeito(0)}</small></div>` : item(p.id, p.nome, p.efeito(nivelP(p.id)));
+  const gerais = GERAIS.filter(p => (p.ramo || 'geral') === cat).map(linhaG).join('');
+  if (cat === 'geral') $('l-pesq').innerHTML = gerais;
   else {
     const us = UPGRADES.filter(u => u.ramo === cat), nao = us.filter(u => !MOTOR.liberado(S, u));
-    $('l-pesq').innerHTML = us.filter(u => MOTOR.liberado(S, u)).map(u => item(u.id, u.nome, efeitoP(u))).join('') + (nao.length ? '<p class="tit">Bloqueados até liberar o item</p>' + nao.map(trava).join('') : '');
+    $('l-pesq').innerHTML = us.filter(u => MOTOR.liberado(S, u)).map(u => item(u.id, u.nome, efeitoP(u))).join('') + (gerais ? '<p class="tit">Minas internas</p>' + gerais : '') + (nao.length ? '<p class="tit">Bloqueados até liberar o item</p>' + nao.map(trava).join('') : '');
   }
   precos(); relogio();
 }
@@ -284,7 +293,7 @@ $('palco-hub').innerHTML = [['arena', 50, 47, 1300], ['torre', 50, 34, 150], ['c
 
 /* ---------- arte: cada figura é um arquivo em arte/. Troque o arquivo para trocar o desenho ---------- */
 const ARTE = {}, TIROS = ['tiro', 'tiro-critico', 'tiro-super'], GOLPES = ['golpe', 'golpe-critico', 'golpe-super'];
-for (const n of [...DADOS.TIPOS, 'torre', 'canhao', 'arena', ...TIROS, ...GOLPES]) {
+for (const n of [...DADOS.TIPOS, 'mina', 'mina-interna', 'torre', 'canhao', 'arena', ...TIROS, ...GOLPES]) {
   const i = new Image(); i.onload = () => { const T = n === 'arena' ? 1600 : 256, k = T / Math.max(i.naturalWidth, i.naturalHeight), c = document.createElement('canvas');
     c.width = i.naturalWidth * k; c.height = i.naturalHeight * k; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); ARTE[n] = c; }; i.src = `arte/${n}.svg`;
 }
@@ -317,7 +326,7 @@ function acabar(quis) {
   S.pend = null; S.cred += c; S.partidas++; if (novo) S.rec[b.grau] = o; salvar(true); som('fim');
   $('r-tit').textContent = `Onda ${nf.format(o)}`; $('r-sub').textContent = (quis ? 'Partida encerrada.' : 'A torre caiu.') + (novo ? ' Novo recorde neste grau!' : ` Seu recorde neste grau é a onda ${S.rec[b.grau]}.`);
   $('r-dados').innerHTML = [['Créditos das ondas', num(x.ondas)], ['Bônus de créditos', num(x.bonus)], [`Multiplicador do grau ${b.grau}`, nf2.format(x.fator) + 'x'], ...(dobro > 1 ? [['Passe Sem Anúncios', '2x']] : []), ['Créditos ganhos', num(c)], ['Inimigos abatidos', num(b.abates)], ['Suprimentos obtidos', num(b.supTotal)], ['Créditos no total', num(S.cred)]].map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join('');
-  $('r-dobro').hidden = S.passe || !c; $('r-dobro').textContent = `Ver anúncio e dobrar: +${num(c)} créditos`;
+  $('r-dobro').hidden = S.passe || !c; $('r-dobro').textContent = `Ver anúncio e dobrar: +${creds(c)}`;
   $('r-dobro').onclick = () => anuncio(() => {
     S.cred += c; salvar(true); som('compra'); $('r-dobro').hidden = true;
     for (const d of $('r-dados').children) { const t = d.firstChild.textContent; if (t === 'Créditos ganhos') d.lastChild.textContent = num(c * 2) + ' (2x)'; if (t === 'Créditos no total') d.lastChild.textContent = num(S.cred); }
@@ -328,7 +337,7 @@ function acabar(quis) {
 /* ---------- loja: login diário, marcos, anúncios e pacotes ---------- */
 const data = (d = 0) => { const x = new Date(); x.setDate(x.getDate() + d); return x.toLocaleDateString('sv-SE'); };   // AAAA-MM-DD no fuso do jogador
 const diaLogin = () => F.diaLogin(S.login, data(), data(-1));
-const premio = p => [p.cred && `${num(p.cred * F.fatorGrau(S.grauMax))} créditos`, p.dia && `${p.dia} diamantes`].filter(Boolean).join(' + ');
+const premio = p => [p.cred && creds(p.cred * F.fatorGrau(S.grauMax)), p.dia && `${p.dia} diamantes`].filter(Boolean).join(' + ');
 const restaAnun = () => LOJA.anuncio.porDia - (S.anun.data === data() ? S.anun.n : 0);
 const reais = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 function pagarMarcos(g, onda) {         // cada marco paga uma vez por grau
@@ -379,7 +388,7 @@ function mudouOnda() {
   if (calmo && B.gratis.length) aviso('Grátis nesta onda\n' + B.gratis.map(id => `${RAMOS.find(r => r[0] === MOTOR.PORID[id].ramo)[1]}: ${nomeDe(id)} +1`).join('\n'), true);
   if (B.gratis.length) { B.gratis.length = 0; valores('bat'); }
   ondaVista = B.onda; $('h-onda').textContent = 'Onda ' + nf.format(B.onda);
-  const p = F.pesos(B.onda + 1), soma = p.reduce((a, c) => a + c, 0); $('prox').lastElementChild.innerHTML = DADOS.TIPOS.map((t, i) => [t, p[i]]).filter(x => x[1]).map(([t, v]) => `<span><img src="arte/${t}.svg" alt="">${INIMIGOS[t].nome}<b>${Math.round(v / soma * 100)}%</b></span>`).join('') + ((B.onda + 1) % 10 ? '' : '<span>Mais um chefe</span>');
+  const p = F.pesos(B.onda + 1), soma = p.reduce((a, c) => a + c, 0); $('prox').lastElementChild.innerHTML = DADOS.TIPOS.map((t, i) => [t, p[i]]).filter(x => x[1]).map(([t, v]) => `<span><img src="arte/${t}.svg" alt="">${INIMIGOS[t].nome}<b>${nf1.format(v / soma * 100)}%</b></span>`).join('') + ((B.onda + 1) % 10 ? '' : '<span>Mais um chefe</span>');
   if (calmo && B.onda % 10 === 0) aviso('Chefe nesta onda!');
   if (B.onda >= ECON.ondaDesbloqueio && B.grau === S.grauMax && S.grauMax < 50) { S.grauMax++; S.dia += ECON.diamantesPorGrau; avisoGrau(); }
   pagarMarcos(B.grau, B.onda);
@@ -398,7 +407,9 @@ function desenha() {
   const A = Math.max(820, W / k * 1.02, H / k * 1.1); if (ARTE.arena) cx.drawImage(ARTE.arena, -A / 2, -A / 2, A, A);
   const circ = (x, y, r) => { cx.beginPath(); cx.arc(x, y, r, 0, 7); };
   cx.lineWidth = 2; cx.strokeStyle = '#ffe9a866'; cx.setLineDash([10, 8]); circ(0, 0, B.s.alc); cx.stroke(); cx.setLineDash([]);
-  for (const m of B.minas) { cx.fillStyle = '#1d1311'; circ(m.x, m.y, 9); cx.fill(); cx.fillStyle = '#ff5a3c'; circ(m.x, m.y, 3.5); cx.fill(); }
+  for (const m of B.minas) if (ARTE.mina) cx.drawImage(ARTE.mina, m.x - 13, m.y - 13, 26, 26);
+  // mina interna: apagada enquanto está sendo refeita
+  for (const m of B.internas) if (ARTE['mina-interna'] && m.x != null) { cx.globalAlpha = m.volta > 0 ? .25 : 1; cx.drawImage(ARTE['mina-interna'], m.x - 25, m.y - 25, 50, 50); cx.globalAlpha = 1; }
   if (B.muro > 0) { cx.lineWidth = 8; cx.strokeStyle = '#1d1311'; circ(0, 0, 66); cx.stroke(); cx.lineWidth = 4; cx.strokeStyle = '#c9d3d6'; circ(0, 0, 66); cx.stroke(); }
   const ini = [...B.ini].sort((a, b) => a.y - b.y); let torre = false;
   const dTorre = () => { torre = true; if (ARTE.torre) cx.drawImage(ARTE.torre, -40, -60, 80, 100);

@@ -10,7 +10,17 @@ test('GDD 8: 17 + 21 + 12 parâmetros, mais 2 de orbes', () => {
   const n = r => D.UPGRADES.filter(u => u.ramo === r).length;
   ok.deepEqual([n('ataque'), n('defesa'), n('economia')], [17, 23, 12]);
 });
-test('GDD 5.1: ondas 1 a 10 só têm Comum', () => { ok.deepEqual(F.pesos(10).slice(0, 2), [100, 0]); ok.equal(F.pesos(11).length, 12); });
+test('mistura: começa só com Comum e Rápido, muda pouco a cada onda e o Colosso surge na 2.000', () => {
+  const T = D.TIPOS, em = (w, t) => F.pesos(w)[T.indexOf(t)];
+  ok.deepEqual(T.filter(t => em(1, t) > 0), ['comum', 'rapido']);
+  ok.equal(em(1999, 'colosso'), 0); ok.equal(em(2000, 'colosso'), .5);
+  for (let w = 1; w < 10000; w++) { const a = F.pesos(w), b = F.pesos(w + 1); ok.ok(Math.abs(b.reduce((x, y) => x + y, 0) - 100) < 1e-6); ok.ok(b[0] > 0 && (w < 100 || b[0] < a[0]), 'Comum só diminui'); b.forEach((v, k) => ok.ok(Math.abs(v - a[k]) < .7)); }
+  ok.ok(em(10000, 'colosso') > em(2500, 'colosso'));
+});
+test('suprimentos: quanto mais raro, mais paga, e acompanham a vida dos inimigos', () => {
+  const g = Object.keys(D.MISTURA).filter(k => D.INIMIGOS[k]).map(k => D.INIMIGOS[k].ganho); for (let i = 1; i < g.length; i++) ok.ok(g[i] > g[i - 1]);
+  ok.ok(Math.abs(F.supInimigo(1, 1) - 1) < .01); ok.ok(F.supInimigo(100, 26) > F.supInimigo(100, 1)); ok.ok(F.supInimigo(5000, 1) > 1000);
+});
 test('fator do grau: +0,8x por grau até o 9 e +1,2x do 10 em diante', () => {
   ok.equal(F.ataqueGrau(50).toFixed(2), '56.60'); ok.equal(F.vidaGrau(50).toFixed(2), '56.60'); ok.equal(F.creditoGrau(30).toFixed(2), '32.60'); ok.equal(F.creditoGrau(50).toFixed(2), '56.60');
 });
@@ -21,7 +31,7 @@ test('GDD 3.5: partida começa com vida cheia', () => { const b = M.nova(save({ 
 test('GDD 3.6: inimigo que chega à torre paga suprimentos uma vez', () => {
   const b = M.nova(save(), 1); b.s.alc = 0; b.s.cad = 1e-9;
   while (!b.abates && !b.fim) M.passo(b, 1 / 60);
-  ok.equal(b.sup, D.ECON.porAbate); ok.ok(b.hp < b.s.hp);
+  ok.ok([1, D.INIMIGOS.rapido.ganho].some(g => Math.abs(b.sup - D.ECON.porAbate * g) < .2)); ok.ok(b.hp < b.s.hp);
 });
 test('sem melhorias a torre cai', () => { const b = M.nova(save(), 1); while (!b.fim && b.onda < 60) M.passo(b, 1 / 30); ok.ok(b.fim); });
 test('melhoria bloqueada não pode ser comprada', () => { const b = M.nova(save(), 1); b.sup = 1e9; ok.equal(M.comprar(b, M.PORID.multiC), false); ok.ok(M.comprar(b, M.PORID.dano)); });
@@ -91,15 +101,15 @@ test('melhoria grátis: sorteada a cada onda, nunca na compra', () => {
   ok.ok(ganhos > 50 && ganhos < 130, 'cerca de 90 em 60 ondas com 50%, veio ' + ganhos);
 });
 test('dificuldade: parte do GDD e cresce mais rápido nas ondas e graus altos', () => {
-  const extra = (w, g) => F.vidaInimigo(w, g) / ((1 + .08 * w) * F.vidaGrau(g));
+  const extra = (w, g) => F.vidaInimigo(w, g) / ((1 + D.DIFICULDADE.vidaLinha * w) * F.vidaGrau(g));
   ok.ok(extra(1, 1) < 1.01); ok.ok(extra(100, 1) < 1.25, 'suave no grau 1');
   for (let g = 1; g < 25; g++) ok.ok(extra(100, g + 1) > extra(100, g), 'cada grau aperta mais');
   ok.equal(extra(100, 25).toFixed(2), '2.22'); ok.equal(extra(300, 25).toFixed(2), '10.92'); ok.equal(extra(100, 50).toFixed(2), '2.22');
   for (let w = 1; w < 1000; w++) ok.ok(F.vidaInimigo(w + 1, 11) > F.vidaInimigo(w, 11) && F.danoInimigo(w + 1, 11) > F.danoInimigo(w, 11));
 });
-test('GDD 5.2: vida, dano e ganho de cada inimigo', () => {
-  const t = Object.values(D.INIMIGOS).map(e => [e.vida / 100, e.dano / 10, e.ganho]);
-  ok.deepEqual(t, [[1, 1, 1], [.6, .6, .9], [3, 1.5, 1.4], [1.2, 1.2, 1.1], [2.6, 1.8, 1.3], [1.6, 1.2, 1.2], [2, 1.4, 1.4], [4, 2.5, 2], [4.5, 2.8, 2.1], [2.2, 1.2, 1.5], [1.5, 2, 1.6], [6, 3, 3]]);
+test('GDD 5.2: vida e dano de cada inimigo', () => {
+  const t = Object.values(D.INIMIGOS).map(e => [e.vida / 100, e.dano / 10]);
+  ok.deepEqual(t, [[1, 1], [.6, .6], [3, 1.5], [1.2, 1.2], [2.6, 1.8], [1.6, 1.2], [2, 1.4], [4, 2.5], [4.5, 2.8], [2.2, 1.2], [1.5, 2], [6, 3]]);
 });
 test('créditos de cada grau são os do grau 1 vezes o multiplicador', () => {
   const s = save({ perm: { mElim: 10, mOnda: 10 } }), feito = g => { const b = M.nova(s, g); b.onda = 121; b.credExtra = 777; return M.extrato(b); }, um = feito(1);
@@ -150,4 +160,30 @@ test('GDD 17 a 19: login de 7 dias, marcos e pacotes', () => {
   let gratis = 49 * D.ECON.diamantesPorGrau, vel = 0; for (let g = 1; g <= 50; g++) L.marcos.forEach((_, i) => gratis += F.marcoDia(i, g));
   const v = D.GERAIS.find(x => x.id === 'propulsao'); for (let n = 0; n < v.niveis; n++) vel += v.dia(n);
   ok.ok(gratis > vel, `${gratis} de graça, ${vel} para a velocidade`);
+});
+
+test('limites: menos níveis, defesa até 99% e melhorias gratuitas até 100% com pesquisa', () => {
+  const P = M.PORID;
+  for (const [id, n] of [['critD', 100], ['esp', 100], ['orbV', 50], ['minD', 100], ['minR', 50], ['empF', 50], ['bDin', 100], ['dOnda', 100], ['mElim', 100], ['mOnda', 100]]) { ok.equal(F.nivelMax(P[id]), n, id); ok.equal(F.valor(P[id], n, 50), F.valor(P[id], n, 0)); }
+  for (const id of ['dFis', 'dEne']) ok.equal(F.total(P[id], 9999, 0, 100), .99);
+  for (const id of ['gAta', 'gDef', 'gEco']) {
+    const u = P[id]; ok.equal(F.total(u, 9999, 0, 0), .5); ok.equal(F.total(u, 9999, 0, 100), 1); ok.ok(F.cheio(u, 9999, 0, 100)); ok.ok(!F.cheio(u, 5, 0, 100), 'comprar ainda ajuda');
+    ok.ok(F.custoPesq(u, 99) > 1e9 && F.custoPesq(u, 49) < 2e4);
+  }
+});
+test('minas: normais além do campo de tiro, internas móveis e só com pesquisa', () => {
+  const b = M.nova(save({ perm: { minC: 157 }, pesq: { miQ: 3, miD: 10 } }), 1); b.s.hp = b.hp = 1e12; b.recarga = 1e9;
+  let normal = 0, explodiu = 0; const x0 = [];
+  for (let i = 0; i < 3000; i++) { M.passo(b, 1 / 60); if (i === 0) x0.push(...b.internas.map(m => m.x)); for (const m of b.minas) { normal++; ok.ok(Math.hypot(m.x, m.y) > b.s.alc); } explodiu += b.internas.some(m => m.volta > 0); }
+  ok.ok(normal > 0 && explodiu > 0); ok.equal(b.internas.length, 3);
+  for (const m of b.internas) ok.ok(Math.hypot(m.x, m.y) < b.s.alc); ok.ok(b.internas.some((m, i) => m.x !== x0[i]), 'se movem');
+  ok.ok(F.minaInt.vel(36) < M.PORID.orbV.b, 'mais lentas que os orbes'); ok.ok(F.minaInt.dano(0) > F.valor(M.PORID.minD, 100, 0)); ok.ok(F.minaInt.raio(0) > M.PORID.minR.b);
+  const c = M.nova(save(), 1); for (let i = 0; i < 60; i++) M.passo(c, 1 / 60); ok.equal(c.internas.length, 0);
+});
+
+test('melhoria grátis não encarece as compras da partida', () => {
+  const b = M.nova(save({ perm: { gAta: 5000 }, pesq: { gAta: 100 } }), 1); b.s.hp = b.hp = 1e12; const o = b.onda;
+  while (b.onda < o + 80) { b.ini.length = 0; b.fila.length = 0; M.passo(b, 1 / 10); }
+  const id = Object.keys(b.part).find(k => k !== 'cad' && M.PORID[k].ramo === 'ataque' && b.part[k] > 2), u = M.PORID[id], n = b.part[id];
+  ok.equal(M.custo(b, u), F.custo(u, 0)); b.sup = 1e12; ok.ok(M.comprar(b, u)); ok.equal(b.part[id], n + 1); ok.equal(M.custo(b, u), F.custo(u, 1));
 });

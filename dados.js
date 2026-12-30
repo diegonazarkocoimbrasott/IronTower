@@ -14,8 +14,12 @@ const DADOS = (() => {
   const TORRE = { ondaSeg: 8, spawnSeg: 5, raioTorre: 34, folgaSpawn: 110, vidaBase: 1000 };
   const ECON = {
     porAbate: 16, porOnda: 40,        // SUPRIMENTOS (AJUSTE)
+    // Pedido do Diego (30/12/2026): os suprimentos acompanham a vida dos inimigos, para dar para comprar nas ondas e graus altos.
+    // São expoentes: supGrau sobre o fator do grau, supOnda sobre o crescimento da vida por onda. 0 = sem efeito.
+    supGrau: .6, supOnda: 2,
     creditoPorOnda: 20,               // basePartida = 20 × onda (AJUSTE, ver GDD 7.1)
     porGrau: .8, porGrauAlto: 1.2, grauAlto: 10, // fator do grau (créditos, vida e ataque dos inimigos): +0,8x por grau, e +1,2x do grau 10 em diante
+    curvaPart: 1.12,                  // na partida o preço começa no do nível 1 e sobe 12% por compra (AJUSTE, era 18%)
     curva: 1.18,                      // GDD 8.5
     creditoAbate: 2, creditoOnda: 40, // CRÉDITOS extras de Créditos por Eliminação e por Onda, com 100% (AJUSTE)
     diamantesPorGrau: 100,            // GDD 6.3
@@ -27,35 +31,31 @@ const DADOS = (() => {
   // vidaOnda e danoOnda multiplicam a cada onda (1,008 = 2,2x na onda 100, 10,9x na 300).
   // O efeito começa fraco no grau 1 (partidas de milhares de ondas) e cresce até 100% no grau 25 (inicio e grauCheio).
   // Assim o grau pesa de dois jeitos: fator do grau em vida, ataque e créditos (porGrau e porGrauAlto) e ondas que apertam mais rápido.
-  const DIFICULDADE = { vidaOnda: 1.008, danoOnda: 1.006, inicio: .18, grauCheio: 25 };
+  const DIFICULDADE = { vidaLinha: .17, danoLinha: .12, vidaOnda: 1.008, danoOnda: 1.006, inicio: .18, grauCheio: 25 };
 
+  // ganho = SUPRIMENTOS conforme a raridade (pedido do Diego, 30/12/2026).
   // GDD 3.3 e 5.2. vel em unidades por segundo. arte = arquivo em arte/
   const INIMIGOS = {
     comum:       { nome: 'Comum',             vida: 100, dano: 10, vel: 36, ganho: 1.0, tam: 46 },
-    rapido:      { nome: 'Rápido',            vida: 60,  dano: 6,  vel: 62, ganho: 0.9, tam: 42 },
-    tanque:      { nome: 'Tanque',            vida: 300, dano: 15, vel: 23, ganho: 1.4, tam: 58, armadura: .15 },
-    voador:      { nome: 'Voador',            vida: 120, dano: 12, vel: 56, ganho: 1.1, tam: 46, voa: 1 },
-    voadorPesado:{ nome: 'Voador Pesado',     vida: 260, dano: 18, vel: 44, ganho: 1.3, tam: 60, voa: 1 },
-    escudeiro:   { nome: 'Escudeiro',         vida: 160, dano: 12, vel: 36, ganho: 1.2, tam: 50, escudo: .5 },
-    blindado:    { nome: 'Blindado',          vida: 200, dano: 14, vel: 36, ganho: 1.4, tam: 52, armadura: .3 },
-    eliteTerra:  { nome: 'Elite Terrestre',   vida: 400, dano: 25, vel: 34, ganho: 2.0, tam: 62, armadura: .15, elite: 1 },
-    eliteVoador: { nome: 'Elite Voador',      vida: 450, dano: 28, vel: 54, ganho: 2.1, tam: 64, voa: 1, esquiva: .2, elite: 1 },
-    regenerador: { nome: 'Regenerador',       vida: 220, dano: 12, vel: 36, ganho: 1.5, tam: 50, regen: .03 },
-    corredor:    { nome: 'Corredor de Prova', vida: 150, dano: 20, vel: 50, ganho: 1.6, tam: 46, sprint: 1 },
-    colosso:     { nome: 'Colosso',           vida: 600, dano: 30, vel: 22, ganho: 3.0, tam: 76, armadura: .15, elite: 1 },
+    rapido:      { nome: 'Rápido',            vida: 60,  dano: 6,  vel: 62, ganho: 1.2, tam: 42 },
+    tanque:      { nome: 'Tanque',            vida: 300, dano: 15, vel: 23, ganho: 2.0, tam: 58, armadura: .15 },
+    voador:      { nome: 'Voador',            vida: 120, dano: 12, vel: 56, ganho: 2.5, tam: 46, voa: 1 },
+    voadorPesado:{ nome: 'Voador Pesado',     vida: 260, dano: 18, vel: 44, ganho: 5.0, tam: 60, voa: 1 },
+    escudeiro:   { nome: 'Escudeiro',         vida: 160, dano: 12, vel: 36, ganho: 3.0, tam: 50, escudo: .5 },
+    blindado:    { nome: 'Blindado',          vida: 200, dano: 14, vel: 36, ganho: 4.0, tam: 52, armadura: .3 },
+    eliteTerra:  { nome: 'Elite Terrestre',   vida: 400, dano: 25, vel: 34, ganho: 10, tam: 62, armadura: .15, elite: 1 },
+    eliteVoador: { nome: 'Elite Voador',      vida: 450, dano: 28, vel: 54, ganho: 13, tam: 64, voa: 1, esquiva: .2, elite: 1 },
+    regenerador: { nome: 'Regenerador',       vida: 220, dano: 12, vel: 36, ganho: 6.0, tam: 50, regen: .03 },
+    corredor:    { nome: 'Corredor de Prova', vida: 150, dano: 20, vel: 50, ganho: 7.0, tam: 46, sprint: 1 },
+    colosso:     { nome: 'Colosso',           vida: 600, dano: 30, vel: 22, ganho: 25, tam: 76, armadura: .15, elite: 1 },
   };
-  // GDD 5.1: [última onda da faixa, pesos na ordem de INIMIGOS]
-  const PESOS = [
-    [10,   [100,0,0,0,0,0,0,0,0,0,0,0]],
-    [25,   [55,20,15,10,0,0,0,0,0,0,0,0]],
-    [50,   [35,20,18,12,8,7,0,0,0,0,0,0]],
-    [100,  [20,15,16,14,10,8,9,0,0,0,0,0]],
-    [200,  [12,12,14,14,10,8,9,8,5,8,0,0]],
-    [400,  [8,10,12,13,10,8,9,8,6,8,8,0]],
-    [700,  [5,8,10,12,10,8,9,8,7,8,8,7]],
-    [1000, [4,7,9,11,10,8,9,8,8,8,8,8]],
-    [1/0,  [3,6,8,10,10,8,9,8,8,8,8,8]],
-  ];
+  // Pedido do Diego (30/12/2026): a partida começa só com Comum e Rápido, e a cada onda a chance passa um pouquinho dos
+  // comuns para os raros. Do mais comum ao mais raro: [onda em que aparece, % ao aparecer, % a que tende]. AJUSTE nos valores.
+  // O Comum fica com o que sobra. ritmo = ondas até o tipo chegar à metade do caminho.
+  const MISTURA = {
+    rapido: [1, 15, 6], tanque: [25, .5, 9], voador: [50, .5, 8], escudeiro: [100, .5, 9], blindado: [200, .5, 10], voadorPesado: [300, .5, 9],
+    regenerador: [450, .5, 9], corredor: [650, .5, 9], eliteTerra: [900, .5, 9], eliteVoador: [1300, .5, 9], colosso: [2000, .5, 9], ritmo: 600,
+  };
 
   // tipo: mult = b×(1+g×N) | soma = b+g×N | conta = b+níveis | tempo = b÷(1+g×N)
   // N = (nível do hub + níveis comprados na partida) × FORCA_NIVEL. g já inclui ESCALA_GANHO quando E().
@@ -140,6 +140,14 @@ const DADOS = (() => {
     muroT: { passo: -1, niveis: 15, custo: 1200, curva: 1.5 },    // 25 s a 10 s
   };
   for (const u of UPGRADES) if (POUCOS[u.id]) Object.assign(u, POUCOS[u.id]);
+  // Pedido do Diego (30/12/2026): itens que não precisam de 10.000 níveis (hub + partida).
+  const LIMITE = { critD: 100, esp: 100, orbV: 50, minD: 100, minR: 50, empF: 50, bDin: 100, dOnda: 100, mElim: 100, mOnda: 100 };
+  // Defesa em % nunca passa de 99%. As melhorias gratuitas vão até 50% comprando, e a pesquisa soma 0,5 ponto por nível, até 100%.
+  for (const u of UPGRADES) {
+    if (LIMITE[u.id]) u.niveis = LIMITE[u.id];
+    if (u.id === 'dFis' || u.id === 'dEne') u.cap = .99;
+    if (u.f === '%o') u.pesqSoma = .005;
+  }
   const NIVEL_MAX = 10000;
 
   // Pesquisas gerais, sem item permanente. grau = grau que precisa estar aberto (GDD 6.8).
@@ -150,8 +158,18 @@ const DADOS = (() => {
     { id: 'propulsao', nome: 'Velocidade do Jogo', grau: 10, niveis: 18, cred: n => 1e6 * Math.pow(1.6, n), dia: n => 100 * (n + 1),
       efeito: n => `Velocidade máxima ${dec(F.velMax(n))}x` + (n < 18 ? ` → ${dec(F.velMax(n + 1))}x` : '') },
     { id: 'otimizacao', nome: 'Otimização de Recursos', grau: 30, efeito: n => `Custo dos permanentes −${dec(n * .4)}%` },
+    // Minas internas (pedido do Diego, 30/12/2026): só existem pela pesquisa. A quantidade abre as outras três. AJUSTE nos valores.
+    { id: 'miQ', nome: 'Quantidade de Minas Internas', ramo: 'defesa', grau: 10, niveis: 6, cred: n => 250000 * Math.pow(3, n),
+      efeito: n => n ? `${n} de 6 minas` + (n < 6 ? ` → ${n + 1}` : '') : 'O 1º nível constrói a primeira mina interna' },
+    { id: 'miD', nome: 'Destruição das Minas Internas', ramo: 'defesa', grau: 10, pede: 'miQ', niveis: 50, cred: n => 3000 * Math.pow(1.15, n),
+      efeito: n => `${milhar(F.minaInt.dano(n) * 100)}% do Dano` + (n < 50 ? ` → ${milhar(F.minaInt.dano(n + 1) * 100)}%` : '') },
+    { id: 'miR', nome: 'Alcance das Minas Internas', ramo: 'defesa', grau: 10, pede: 'miQ', niveis: 45, cred: n => 3000 * Math.pow(1.15, n),
+      efeito: n => `Área ${F.minaInt.raio(n)}` + (n < 45 ? ` → ${F.minaInt.raio(n + 1)}` : '') },
+    { id: 'miV', nome: 'Velocidade das Minas Internas', ramo: 'defesa', grau: 10, pede: 'miQ', niveis: 36, cred: n => 3000 * Math.pow(1.15, n),
+      efeito: n => `Velocidade ${F.minaInt.vel(n).toFixed(2).replace('.', ',')}` + (n < 36 ? ` → ${F.minaInt.vel(n + 1).toFixed(2).replace('.', ',')}` : '') },
   ];
   const dec = x => x.toFixed(1).replace('.', ',');
+  const milhar = x => x.toLocaleString("pt-BR");
   const PESQ = {
     niveis: 100, degrau: 10,
 // Pedido do Diego (30/12/2026): a pesquisa é o diferencial de longo prazo e rende mais a cada nível.
@@ -188,6 +206,7 @@ const DADOS = (() => {
     passe: 29.90,
   };
 
+  const TIPOS = Object.keys(INIMIGOS);
   const F = {
     marcoDia: (i, g) => LOJA.marcos[i][1] * (g >= LOJA.grauDobro ? 2 : 1),
     // próximo dia do login: ultimo = { dia, data }, com datas AAAA-MM-DD. 0 = já recebeu hoje
@@ -195,7 +214,7 @@ const DADOS = (() => {
     // nivel = níveis já comprados neste lugar. Na partida o preço sempre começa no do nível 1, seja qual for
     // o nível do hub (pedido do Diego, 30/12/2026): é para isso que servem as compras caras do hub.
     custo(u, nivel, modo = 'part') {
-      return u.tipo === 'conta' ? u.custo * UNID[modo].mult * Math.pow(UNID[modo].curva, nivel) : u.custo * Math.pow(u.curva || ECON.curva, nivel + 1);
+      return u.tipo === 'conta' ? u.custo * UNID[modo].mult * Math.pow(UNID[modo].curva, nivel) : u.custo * (u.curva || ECON.curva) * Math.pow(modo === 'part' ? Math.min(u.curva || 9, ECON.curvaPart) : u.curva || ECON.curva, nivel);
     },
     // Pedido do Diego (30/12/2026): o mesmo fator para ataque e vida dos inimigos e para os créditos.
     // +0,8x por grau até o 9 (7,4x) e +1,2x por grau do 10 (8,6x) em diante.
@@ -203,15 +222,27 @@ const DADOS = (() => {
     ataqueGrau: g => F.fatorGrau(g),
     vidaGrau: g => F.fatorGrau(g),
     pesoGrau: g => Math.min(1, DIFICULDADE.inicio + (1 - DIFICULDADE.inicio) * (g - 1) / (DIFICULDADE.grauCheio - 1)),
-    vidaInimigo: (onda, g) => (1 + .08 * onda) * Math.pow(DIFICULDADE.vidaOnda, onda * F.pesoGrau(g)) * F.vidaGrau(g),
-    danoInimigo: (onda, g) => (1 + .06 * onda) * Math.pow(DIFICULDADE.danoOnda, onda * F.pesoGrau(g)) * F.ataqueGrau(g),
+    vidaInimigo: (onda, g) => (1 + DIFICULDADE.vidaLinha * onda) * Math.pow(DIFICULDADE.vidaOnda, onda * F.pesoGrau(g)) * F.vidaGrau(g),
+    danoInimigo: (onda, g) => (1 + DIFICULDADE.danoLinha * onda) * Math.pow(DIFICULDADE.danoOnda, onda * F.pesoGrau(g)) * F.ataqueGrau(g),
     creditoGrau: g => F.fatorGrau(g),
     descontoGrau: g => g < 30 ? 0 : Math.min(.2, (g - 29) * .01),
     creditos: (onda, g) => ECON.creditoPorOnda * onda * (1 + .02 * onda) * F.creditoGrau(g),
     qtd: onda => 10 + Math.floor(onda / 100),
-    pesos: onda => PESOS.find(p => onda <= p[0])[1],
+    // minas internas: giram devagar em volta da torre (a do orbe começa em 1,2) e, depois de explodir, são refeitas
+    minaInt: { dano: n => 20 + 2 * n, raio: n => 90 + 2 * n, vel: n => .12 + .01 * n, refaz: 8, distancia: .55 },
+    // % de cada tipo na onda, na ordem de INIMIGOS
+    pesos: onda => {
+      const p = TIPOS.map(t => {
+        const m = MISTURA[t]; if (!m || onda < m[0]) return 0;
+        const x = onda - m[0]; return m[1] + (m[2] - m[1]) * x / (x + MISTURA.ritmo);
+      });
+      p[0] = 100 - p.reduce((a, c) => a + c, 0); return p;
+    },
+    // suprimentos por inimigo: sobem com o fator do grau e com o crescimento da vida por onda (sem contar a parte linear)
+    supInimigo: (onda, g) => Math.pow(F.fatorGrau(g), ECON.supGrau) * Math.pow(DIFICULDADE.vidaOnda, onda * F.pesoGrau(g) * ECON.supOnda),
     velMax: n => 1 + .5 * n,
-    custoPesq: (u, n) => u && u.tipo === 'conta' ? F.custo(u, n, 'pesq') : u ? u.custo * PESQ.custoItem * Math.pow(PESQ.curvaItem, u.passo ? (n + 1) * PESQ.degrau : n + 1) : PESQ.custoBase * Math.pow(ECON.curva, n + 1),
+    custoPesq: (u, n) => u && u.tipo === 'conta' ? F.custo(u, n, 'pesq') : u ? u.custo * PESQ.custoItem * Math.pow(PESQ.curvaItem, u.passo ? (n + 1) * PESQ.degrau : u.pesqSoma ? Math.min(n + 1, 50) : n + 1)
+      * (u.pesqSoma ? Math.pow(1.25, Math.max(0, n - 49)) : 1) /* melhorias gratuitas: muito caras depois do nível 50 */ : PESQ.custoBase * Math.pow(ECON.curva, n + 1),
     bonusPesq: n => PESQ.ganho * n + PESQ.ganhoPasso * n * (n - 1) / 2,
     pesqMax: u => u && u.passo ? PESQ.niveis / PESQ.degrau : PESQ.niveis,
     bonusItem: (u, n) => F.bonusPesq(u.passo ? n * PESQ.degrau : n),
@@ -223,15 +254,18 @@ const DADOS = (() => {
     segPesq: (n, crono, u) => (u && u.tipo === 'conta' ? UNID.pesq.seg * Math.pow(UNID.pesq.segCurva, n) : F.segNivel(u && u.passo ? (n + 1) * PESQ.degrau : n + 1)) * (1 - .005 * crono),
     acelerar: seg => Math.max(1, Math.ceil(10 * Math.pow(seg / 3600, .85))),
     nivelMax: u => u.tipo === 'conta' ? u.cap - u.b : u.niveis || NIVEL_MAX,
+    // o item já chegou ao teto e comprar não muda nada
+    cheio: (u, perm, part, pesq = 0) => u.tipo !== 'conta' && u.tipo !== 'tempo' && (u.pesqSoma ? F.valor(u, perm, part) : F.total(u, perm, part, pesq)) >= u.cap - 1e-9,
     // valor final do item: a pesquisa rende uma % sobre o valor já melhorado (hub + partida)
     total(u, perm, part, pesq = 0) {
       const v = F.valor(u, perm, part);
+      if (u.pesqSoma) return Math.min(1, v + u.pesqSoma * pesq);
       if (u.tipo === 'conta') return Math.min(u.cap, v + pesq);
       if (u.tipo === 'tempo') return v / (1 + F.bonusItem(u, pesq));
       return Math.min(u.cap, v * (1 + F.bonusItem(u, pesq)));
     },
     valor(u, perm, part) {
-      const N = (perm + part) * FORCA_NIVEL;
+      const N = Math.min(perm + part, F.nivelMax(u)) * FORCA_NIVEL;
       if (u.passo) return Math.min(u.cap || INF, u.b + u.passo * Math.min(perm + part, u.niveis));
       if (u.tipo === 'conta') return Math.min(u.cap, u.b + perm + part);
       if (u.tipo === 'soma') return Math.min(u.cap, u.b + u.g * N);
@@ -239,6 +273,6 @@ const DADOS = (() => {
       return Math.min(u.cap, u.b * (1 + u.g * N));
     },
   };
-  return { VERSAO, TORRE, ECON, DIFICULDADE, INIMIGOS, TIPOS: Object.keys(INIMIGOS), UPGRADES, GERAIS, PESQ, UNID, LOJA, F };
+  return { VERSAO, TORRE, ECON, DIFICULDADE, INIMIGOS, TIPOS, MISTURA, UPGRADES, GERAIS, PESQ, UNID, LOJA, F };
 })();
 if (typeof module !== 'undefined') module.exports = DADOS;
